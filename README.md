@@ -19,6 +19,13 @@ An interactive browser for the written pedigrees of publicly genotyped USDA soyb
   - Crossovers in each generation are marked: switches between parental runs of at least 15 markers and 1 Mb.
   - Choose which ancestors to use, and highlight any of them, including intermediate lines, to follow their segments through later generations.
   - Zoom into a chromosome and click a position to trace that locus back through the pedigree.
+  - **Track a locus** by name or position:
+    - named, cloned genes such as E1–E4, J, Dt1, Dt2, Rhg1, Rhg4, FAD2-1A/B and Pdh1;
+    - any Wm82.a2 gene ID;
+    - any of 4,364 SoyBase QTL;
+    - a position or interval, such as `Gm18:1.5-1.8 Mb`.
+
+    For an interval, a table shows which ancestor each line's copy came from. The zoomed view also draws the chromosome's QTL and named genes above the rows, and a QTL can be clicked to track it.
   - Export the view as SVG or PNG.
 - **Selection workbench.** Select part of the graph to get:
   - pedigree (A) and marker (G, VanRaden) relationship matrices;
@@ -49,6 +56,9 @@ An interactive browser for the written pedigrees of publicly genotyped USDA soyb
 
 - SoySNP50K genotypes: Song Q, Hyten DL, Jia G, et al. (2015) Fingerprinting soybean germplasm and its utility in genomic research. *G3* 5:1999–2006. Wm82.a2 coordinates, distributed through [SoyBase](https://www.soybase.org/).
 - Passport data and pedigree text: [USDA GRIN-Global](https://npgsweb.ars-grin.gov/gringlobal/).
+- QTL and gene positions: [SoyBase](https://www.soybase.org/). QTL intervals are from the SoyBase consensus map, and QTL metadata from the legacy SoyBase QTL pages. 50K SNPs are linked to Wm82.a2 gene models through the tables in [SoybaseData](https://github.com/jhgille2/SoybaseData).
+  - QTL cM intervals are placed on Wm82.a2 in two steps. Consensus-map SNPs are first converted from Glyma1 to Wm82.a2. A monotone cM-to-bp curve per linkage group is then interpolated. Positions are approximate, often off by 1–2 Mb.
+  - Gene IDs without a 50K SNP are placed by interpolating their gene number between tagged genes. Checked by leaving out each tagged gene in turn, this gives a median error of 4 kb, with 95% within 35 kb.
 
 Please cite both sources when you use the explorer or its exports.
 
@@ -60,6 +70,7 @@ Please cite both sources when you use the explorer or its exports.
 | `graph.json` | pedigree nodes and edges, passport fields, trio tests, marker screens, stability |
 | `paint.json` | parent-of-origin segments for the fully tested trios |
 | `snps.json` | SNP map and the thinned SNP set used for G |
+| `loci.json` | SoyBase QTL intervals, 50K-tagged gene models and named genes on Wm82.a2 (built by `build/37_build_loci.py`) |
 | `geno/` | 2-bit packed genotypes, base64 text, 150 lines per file |
 | `build/` | scripts that produced the data files |
 

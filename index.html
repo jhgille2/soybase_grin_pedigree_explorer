@@ -86,6 +86,10 @@ input[type=search], select { background: var(--surface); border: 1px solid var(-
 .note { font-size: .8rem; color: var(--ink-3) }
 .banner { background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 8px; padding: 10px 12px; display: grid; gap: 8px; justify-items: start; font-size: .88rem }
 .card .exports button { font-size: .82rem; padding: 5px 9px }
+.locusbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
+#locq { flex: 1 1 320px; min-width: 0; max-width: 560px }
+.locres { display: grid; gap: 6px; font-size: .86rem; color: var(--ink-2) }
+.locres table { font-size: .82rem }
 .empty { color: var(--ink-3); font-size: .9rem }
 
 .bench { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 14px }
@@ -185,9 +189,17 @@ td.num, th.num { text-align: right }
       </div>
     </div>
     <details id="linanc"><summary class="status" id="linancsum">Ancestors</summary><div class="tablewrap"><table><thead><tr><th>Use</th><th>Highlight</th><th>Line</th><th>Accession</th><th class="num">Generations back</th></tr></thead><tbody id="linancbody"></tbody></table></div><p class="note">Highlighted ancestors keep their colour in every later generation; all other sources turn grey. Highlight an intermediate line (e.g. a recurrent parent) to follow what passed through it.</p></details>
+    <form class="locusbar" id="locform" autocomplete="off">
+      <label class="status" for="locq">Track a locus</label>
+      <input type="search" id="locq" list="locnames" placeholder="Gene (E1, Rhg1, Glyma.06G207800), SoyBase QTL, or position (Gm03:4.0, Gm18:1.5-1.8 Mb)">
+      <datalist id="locnames"></datalist>
+      <button type="submit">Track</button>
+      <select id="qtltype" aria-label="QTL types shown"><option value="">QTL track: all types</option></select>
+      <button type="button" id="locclear">Clear locus</button>
+    </form>
     <div id="linview" class="tablewrap"><p class="empty">No lineage traced yet.</p></div>
     <p class="note" id="linlocus"></p>
-    <p class="note">Each generation is painted against its own nearest genotyped parents with a hidden Markov model (forward-backward), and the labels are carried down the pedigree, following the chained tracing of PATRIOT (Shook et al. 2021, Front. Plant Sci. 12:676269). Light hatching marks stretches where the parents are identical by state, so the source cannot be told apart; dark hatching marks material matching no genotyped parent (expected where a parent was not genotyped). Ticks above a row are crossovers in that generation (switches between parental runs of at least 15 markers and 1 Mb; shorter flips stay visible in the painting but are not counted). Click a chromosome to zoom in; in the zoomed view, click a position to trace that locus.</p>
+    <p class="note">Each generation is painted against its own nearest genotyped parents with a hidden Markov model (forward-backward), and the labels are carried down the pedigree, following the chained tracing of PATRIOT (Shook et al. 2021, Front. Plant Sci. 12:676269). Light hatching marks stretches where the parents are identical by state, so the source cannot be told apart; dark hatching marks material matching no genotyped parent (expected where a parent was not genotyped). Ticks above a row are crossovers in that generation (switches between parental runs of at least 15 markers and 1 Mb; shorter flips stay visible in the painting but are not counted). Click a chromosome to zoom in; in the zoomed view, click a position to trace that locus. <b>Track a locus</b> accepts a named gene, any Wm82.a2 gene ID (genes without a 50K marker are placed from neighbouring gene models, typically within 35 kb), a SoyBase QTL (consensus-map cM intervals interpolated onto Wm82.a2, which can be off by 1-2 Mb), or a position or interval. For an interval, the table shows where each line's copy came from.</p>
   </section>
 
   <section class="bench" id="bench" aria-label="Selection workbench">
@@ -720,7 +732,7 @@ async function lineExport(id, kind, btn) {
 // ---------------------------------------------------------------- lineage haplotypes (chained, PATRIOT-style tracing)
 // Every genotyped line in the chosen set is painted against its nearest genotyped parents (forward-backward HMM),
 // and labels are passed down: a segment a line got from parent P carries whatever label P has there.
-const LIN = { focal: null, anc: new Map(), include: new Set(), flag: new Set(), res: null, chr: null, locus: null, busy: false, minRun: 15, minBp: 1e6 };
+const LIN = { focal: null, anc: new Map(), include: new Set(), flag: new Set(), res: null, chr: null, locus: null, busy: false, minRun: 15, minBp: 1e6, span: null, lname: null, qtype: "" };
 const NOCALL = -2, AMB = -1, NONPAR = -3;
 
 function linAncestors(focal, depth) {
@@ -735,7 +747,7 @@ function linAncestors(focal, depth) {
   return out;
 }
 function linSetFocal(id) {
-  LIN.focal = id; LIN.res = null; LIN.chr = null; LIN.locus = null; LIN.flag = new Set();
+  LIN.focal = id; LIN.res = null; LIN.flag = new Set(); if (!LIN.lname) { LIN.chr = null; LIN.locus = null; LIN.span = null; }
   linBuildTable();
   const n = S.N.get(id);
   if (!LIN.anc.size) { $("#linsrc").textContent = `${label(n)} has no genotyped ancestors within ${$("#lindepth").value} generations.`; $("#linview").innerHTML = `<p class="empty">Nothing to trace. Try more generations.</p>`; $("#linlocus").textContent = ""; return; }
@@ -867,7 +879,7 @@ function linColors() {
 function linSVG(standalone) {
   const R = LIN.res, sn = S.snps, L = S.meta.chrom_len, chrs = Object.keys(R.ci).sort(), col = linColors();
   const font = "IBM Plex Sans, Helvetica, Arial, sans-serif", mono = "IBM Plex Mono, Consolas, monospace";
-  const W = 900, lw = 190, x0 = lw, sw = W - lw - 10, rowH = 16, gap = 18, top = standalone ? 40 : 14;
+  const W = 900, lw = 190, x0 = lw, sw = W - lw - 10, rowH = 16, gap = 18; let top = standalone ? 40 : 14;
   const rows = R.order, zoom = LIN.chr;
   let spans; // chromosome -> [x start, x width, bp length]
   if (zoom) spans = { [zoom]: [x0, sw, L[zoom]] };
@@ -875,10 +887,12 @@ function linSVG(standalone) {
     for (const c of chrs) { const w = avail * L[c] / tot; spans[c] = [x, w, L[c]]; x += w + g; } }
   const X = (c, bp) => spans[c][0] + spans[c][1] * bp / spans[c][2];
   const usedLabels = new Set();
+  const track = zoom && S.loci ? lociTrack(zoom) : null; if (track) top += track.h;
   const H = top + rows.length * (rowH + gap) + 24 + (standalone ? 18 * Math.ceil((R.labels.length + 3) / 3) : 0);
   let s = `<svg ${standalone ? 'xmlns="http://www.w3.org/2000/svg" ' : ""}viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Haplotypes traced through the lineage of ${esc(label(S.N.get(LIN.focal)))}" style="max-width:100%;height:auto;display:block">`;
   s += `<defs><pattern id="lhatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="${css("--amb")}"/><rect width="1.6" height="5" fill="${css("--ink-3")}"/></pattern><pattern id="dhatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2" height="4" fill="${css("--ink")}"/></pattern></defs>`;
   if (standalone) s += `<rect width="${W}" height="${H}" fill="#ffffff"/><text x="4" y="16" font-size="13" font-weight="600" font-family="${font}" fill="${css("--ink")}">Haplotypes traced through the lineage of ${esc(label(S.N.get(LIN.focal)))} (${esc(S.N.get(LIN.focal).accid || LIN.focal)})${zoom ? ", chromosome " + zoom : ""}</text><text x="4" y="30" font-size="9" font-family="${font}" fill="${css("--ink-3")}">SoySNP50K, Wm82.a2. Each generation painted against its genotyped parents; labels carried down the pedigree.</text>`;
+  if (track) s += trackSVG(track, top - track.h, X, zoom, font);
   rows.forEach((id, r) => {
     const y = top + r * (rowH + gap), n = S.N.get(id), lab = R.own.get(id), src = R.srcs.get(id);
     const gen = S.gen.get(id) - S.gen.get(LIN.focal);
@@ -907,6 +921,7 @@ function linSVG(standalone) {
   const yb = top + rows.length * (rowH + gap) - gap + 12;
   if (zoom) { for (let mb = 0; mb * 1e6 <= L[zoom]; mb += 5) { const x = X(zoom, mb * 1e6); s += `<line x1="${x}" x2="${x}" y1="${top - 8}" y2="${yb - 8}" stroke="${css("--line")}" stroke-width="0.6"/><text x="${x}" y="${yb + 2}" text-anchor="middle" font-size="8.5" font-family="${mono}" fill="${css("--ink-3")}">${mb}</text>`; }
     s += `<text x="${x0 + sw}" y="${yb + 13}" text-anchor="end" font-size="8.5" font-family="${font}" fill="${css("--ink-3")}">Mb on ${zoom}</text>`;
+    if (LIN.span) { const xa = X(zoom, LIN.span[0]), xb = X(zoom, LIN.span[1]); s += `<rect x="${xa}" y="${top - 8}" width="${Math.max(xb - xa, 2)}" height="${yb - top}" fill="${css("--focus")}" fill-opacity="0.13" pointer-events="none"/>`; }
     if (LIN.locus) { const x = X(zoom, LIN.locus); s += `<line x1="${x}" x2="${x}" y1="${top - 10}" y2="${yb - 6}" stroke="${css("--focus")}" stroke-width="1.5"/>`; } }
   else for (const c of chrs) s += `<text x="${spans[c][0] + spans[c][1] / 2}" y="${yb + 2}" text-anchor="middle" font-size="8.5" font-family="${mono}" fill="${css("--ink-3")}">${c.slice(2)}</text>`;
   if (standalone) {
@@ -929,14 +944,16 @@ function linDraw() {
     `<span><i style="background-image:repeating-linear-gradient(45deg,${css("--ink")} 0 2px,transparent 2px 4px)"></i>matches no genotyped parent</span>` +
     (LIN.flag.size ? `<span><i style="background:${css("--other")}"></i>other ancestors</span>` : "");
   $("#linview").innerHTML = (LIN.chr ? `<p><button type="button" id="linback">Back to whole genome</button></p>` : "") + svg + `<div class="ancleg" style="margin-top:6px">${leg}</div>`;
-  if (LIN.chr) $("#linback").onclick = () => { LIN.chr = null; LIN.locus = null; $("#linlocus").textContent = ""; linDraw(); };
-  $("#linview").querySelectorAll("[data-chr]").forEach(el => el.addEventListener("click", () => { LIN.chr = el.dataset.chr; LIN.locus = null; linDraw(); }));
+  if (LIN.chr) $("#linback").onclick = () => { LIN.chr = null; LIN.locus = null; LIN.span = null; LIN.lname = null; $("#linlocus").textContent = ""; linDraw(); };
+  $("#linview").querySelectorAll("[data-chr]").forEach(el => el.addEventListener("click", () => { LIN.chr = el.dataset.chr; LIN.locus = null; LIN.span = null; LIN.lname = null; linDraw(); }));
   const svgEl = $("#linview svg");
   $("#linview").querySelectorAll("[data-locus]").forEach(el => el.addEventListener("click", ev => {
     const pt = svgEl.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY; const p = pt.matrixTransform(svgEl.getScreenCTM().inverse());
-    const W = 900, x0 = 190, sw = W - 190 - 10; LIN.locus = Math.max(0, (p.x - x0) / sw * S.meta.chrom_len[LIN.chr]); linDraw(); linTraceLocus();
+    const W = 900, x0 = 190, sw = W - 190 - 10; LIN.locus = Math.max(0, (p.x - x0) / sw * S.meta.chrom_len[LIN.chr]); LIN.span = null; LIN.lname = null; linDraw();
   }));
-  if (LIN.locus) linTraceLocus();
+  $("#linview").querySelectorAll("[data-qtl]").forEach(el => el.addEventListener("click", ev => { ev.stopPropagation(); $("#locq").value = el.dataset.qtl; trackLocus(el.dataset.qtl); }));
+  if (LIN.chr && !S.loci) loadLoci().then(() => { if (LIN.res && LIN.chr) linDraw(); });
+  if (LIN.locus != null) linTraceLocus();
 }
 
 function linTraceLocus() {
@@ -949,7 +966,104 @@ function linTraceLocus() {
     if (asg[k] < 0) { steps.push(`${label(S.N.get(id))} (cannot tell which parent)`); break; }
     steps.push(label(S.N.get(id))); id = src[asg[k]];
   }
-  $("#linlocus").textContent = `Locus ${c}:${(LIN.locus / 1e6).toFixed(2)} Mb traces back: ${steps.join(" \u2190 ")}`;
+  const where = `${c}:${(LIN.locus / 1e6).toFixed(2)} Mb`;
+  let h = `<div class="locres"><p><b>${esc(LIN.lname || "Position " + where)}</b>${LIN.lname ? ` (${esc(where)}${LIN.span ? `, interval ${(LIN.span[0] / 1e6).toFixed(2)}-${(LIN.span[1] / 1e6).toFixed(2)} Mb` : ""})` : ""}</p>`;
+  if (LIN.info) h += `<p>${LIN.info}</p>`;
+  h += `<p>Traces back: ${esc(steps.join(" \u2190 "))}</p>`;
+  if (LIN.span) {
+    // share of the interval each line got from each source, over that line's own markers in the interval
+    const rows = R.order.slice().reverse().map(id => {
+      const lab = R.own.get(id), cnt = new Map(); let n = 0;
+      for (let q = a; q <= b; q++) { if (sn.pos[q] < LIN.span[0] || sn.pos[q] > LIN.span[1]) continue; n++; cnt.set(lab[q], (cnt.get(lab[q]) || 0) + 1); }
+      const parts = [...cnt.entries()].sort((x, y) => y[1] - x[1]).map(([v, k]) => `${v >= 0 ? label(S.N.get(R.labels[v])) : v === AMB ? "cannot tell" : v === NONPAR ? "no genotyped parent" : "no data"} ${Math.round(100 * k / n)}%`);
+      return `<tr><td>${esc(label(S.N.get(id)))}</td><td>${esc(parts.join(", ") || "no markers")}</td></tr>`;
+    }).join("");
+    h += `<div class="tablewrap"><table><thead><tr><th>Line</th><th>Source of the interval (share of markers)</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  }
+  $("#linlocus").innerHTML = h + `</div>`;
+}
+
+// ---------------------------------------------------------------- locus search: named genes, gene IDs, SoyBase QTL, positions
+async function loadLoci() {
+  if (S.loci) return S.loci;
+  if (!S.lociP) S.lociP = loadJSON("loci.json").then(L => {
+    S.loci = L;
+    const dl = $("#locnames"), f = document.createDocumentFragment();
+    for (const g of L.named) { const o = document.createElement("option"); o.value = g.name; o.label = `${g.gene}: ${g.desc}`; f.appendChild(o); }
+    for (const q of L.qtl) { const o = document.createElement("option"); o.value = q.name; f.appendChild(o); }
+    dl.appendChild(f);
+    const types = [...new Set(L.qtl.map(q => q.type))].sort();
+    $("#qtltype").insertAdjacentHTML("beforeend", types.map(t => `<option value="${esc(t)}">QTL track: ${esc(t)}</option>`).join(""));
+    return L;
+  });
+  return S.lociP;
+}
+$("#locq").addEventListener("focus", loadLoci, { once: true });
+$("#qtltype").onchange = () => { LIN.qtype = $("#qtltype").value; if (LIN.res) linDraw(); };
+$("#locclear").onclick = () => { LIN.locus = null; LIN.span = null; LIN.lname = null; LIN.info = null; $("#locq").value = ""; $("#linlocus").textContent = ""; if (LIN.res) linDraw(); };
+$("#locform").onsubmit = async ev => { ev.preventDefault(); await trackLocus($("#locq").value); };
+
+function genePos(gid) {
+  const m = gid.match(/^Glyma\.?(\d\d)G(\d+)/i); if (!m) return null;
+  const ch = "Gm" + m[1], num = +m[2], t = S.loci.genes[ch]; if (!t) return null;
+  const hit = t.find(r => r[0] === num); if (hit) return { chr: ch, pos: hit[1], snps: hit[2], est: false };
+  let i = t.findIndex(r => r[0] > num); if (i <= 0) i = i === 0 ? 1 : t.length - 1;
+  const [n0, p0] = t[i - 1], [n1, p1] = t[i];
+  return { chr: ch, pos: Math.round(p0 + (p1 - p0) * (num - n0) / (n1 - n0)), snps: 0, est: true };
+}
+function parseLocus(q) {
+  q = q.trim(); if (!q) return null;
+  const L = S.loci, low = q.toLowerCase();
+  const ng = L.named.find(g => g.name.toLowerCase() === low || g.gene.toLowerCase() === low || g.name.toLowerCase().split(" ")[0] === low);
+  if (ng) return { chr: ng.chr, pos: ng.pos, name: `${ng.name} (${ng.gene})`, info: `${esc(ng.desc)}. ${ng.estimated ? "Position estimated from neighbouring gene models (no 50K SNP inside the gene)." : `${ng.snps} SoySNP50K marker${ng.snps > 1 ? "s" : ""} inside the gene.`}` };
+  if (/^glyma\.?\d\dg\d+/i.test(q)) { const g = genePos(q); if (g) return { chr: g.chr, pos: g.pos, name: q, info: g.est ? "Position estimated from neighbouring gene models." : `${g.snps} SoySNP50K marker${g.snps > 1 ? "s" : ""} inside the gene.` }; }
+  const m = q.replace(/,/g, "").match(/^(?:gm|chr)?\s*0?(\d{1,2})\s*[:_\s-]\s*([\d.]+)\s*(mb|kb|bp)?(?:\s*-\s*([\d.]+)\s*(mb|kb|bp)?)?$/i);
+  if (m) {
+    const ch = "Gm" + String(+m[1]).padStart(2, "0"); if (!S.meta.chrom_len[ch]) return null;
+    const unit = (u, v) => (u || "").toLowerCase() === "bp" ? v : (u || "").toLowerCase() === "kb" ? v * 1e3 : (!u && v > 1000 ? v : v * 1e6);
+    const a = unit(m[3] || m[5], +m[2]), b = m[4] ? unit(m[5] || m[3], +m[4]) : null;
+    return b ? { chr: ch, pos: (a + b) / 2, span: [Math.min(a, b), Math.max(a, b)], name: `${ch}:${(a / 1e6).toFixed(2)}-${(b / 1e6).toFixed(2)} Mb` } : { chr: ch, pos: a, name: null };
+  }
+  const qt = L.qtl.find(x => x.name.toLowerCase() === low) || L.qtl.find(x => x.name.toLowerCase().includes(low));
+  if (qt) return { chr: qt.chr, pos: (qt.start + qt.end) / 2, span: [qt.start, qt.end], name: `QTL ${qt.name}`, info: qtlInfo(qt) };
+  return null;
+}
+function qtlInfo(qt) {
+  return [qt.trait && `Trait: ${esc(qt.trait)}`, qt.parents && `mapped in ${esc(qt.parents)}`, qt.pve && `PVE ${esc(qt.pve)}`, qt.cite && esc(qt.cite)].filter(Boolean).join("; ") +
+    `. Linkage group ${esc(qt.lg)}, ${qt.cm[0]}-${qt.cm[1] ?? qt.cm[0]} cM on the SoyBase consensus map; the Wm82.a2 interval is interpolated and can be off by 1-2 Mb.` +
+    (qt.url && qt.url.startsWith("https://") ? ` <a href="${esc(qt.url)}" target="_blank" rel="noopener">SoyBase record \u2197</a>` : "");
+}
+async function trackLocus(q) {
+  await loadLoci();
+  const loc = parseLocus(q);
+  if (!loc) { toast("No gene, QTL or position matches that. Try E1, Glyma.06G207800, a QTL name, or Gm03:4.0"); return; }
+  LIN.chr = loc.chr; LIN.locus = loc.pos; LIN.span = loc.span || null; LIN.lname = loc.name || `Position ${loc.chr}:${(loc.pos / 1e6).toFixed(2)} Mb`; LIN.info = loc.info || null;
+  if (!LIN.res) { if (S.current && S.N.get(S.current).genotyped) { if (LIN.focal !== S.current) linSetFocal(S.current); else await linRun(); } return; }
+  linDraw();
+  $("#lineage").scrollIntoView({ block: "start" });
+}
+
+// QTL lanes and named-gene marks above the rows of the zoomed view
+function lociTrack(c) {
+  const L = S.loci, qs = L.qtl.filter(q => q.chr === c && (!LIN.qtype || q.type === LIN.qtype)).sort((a, b) => a.start - b.start);
+  const lanes = [], placed = []; let hidden = 0;
+  for (const q of qs) {
+    let k = lanes.findIndex(e => e < q.start - 2e5);
+    if (k < 0) { if (lanes.length < 14) { lanes.push(0); k = lanes.length - 1; } else { hidden++; continue; } }
+    lanes[k] = q.end; placed.push([q, k]);
+  }
+  const genes = L.named.filter(g => g.chr === c);
+  return { placed, lanes: lanes.length, hidden, genes, total: qs.length, h: 30 + lanes.length * 5 + 10 };
+}
+function trackSVG(t, y0, X, c, font) {
+  let s = `<text x="4" y="${y0 + 12}" font-size="9" font-family="${font}" fill="${css("--ink-3")}">Named genes</text>`;
+  for (const g of t.genes) { const x = X(c, g.pos);
+    s += `<path d="M${x - 4} ${y0 + 6} L${x + 4} ${y0 + 6} L${x} ${y0 + 13} Z" fill="${css("--ink-2")}"><title>${esc(g.name)} (${esc(g.gene)}): ${esc(g.desc)}${g.estimated ? ", position estimated" : ""}</title></path><text x="${x + 6}" y="${y0 + 12}" font-size="8.5" font-family="${font}" fill="${css("--ink-2")}">${esc(g.name.split(" ")[0])}</text>`; }
+  const qy = y0 + 24;
+  s += `<text x="4" y="${qy + 6}" font-size="9" font-family="${font}" fill="${css("--ink-3")}">SoyBase QTL (${t.total}${t.hidden ? `, ${t.hidden} not drawn` : ""})</text>`;
+  for (const [q, k] of t.placed) { const on = LIN.lname === `QTL ${q.name}`, xa = X(c, q.start), xb = X(c, q.end);
+    s += `<rect x="${xa.toFixed(1)}" y="${qy + k * 5}" width="${Math.max(xb - xa, 1.5).toFixed(1)}" height="3" rx="1" fill="${css(on ? "--focus" : "--ink-3")}" fill-opacity="${on ? 1 : 0.5}" data-qtl="${esc(q.name)}" style="cursor:pointer"><title>${esc(q.name)}: ${esc(q.trait || q.type)}, ${(q.start / 1e6).toFixed(1)}-${(q.end / 1e6).toFixed(1)} Mb (approximate)${q.cite ? "; " + esc(q.cite) : ""}. Click to track.</title></rect>`; }
+  return s;
 }
 
 async function linExport(kind) {
