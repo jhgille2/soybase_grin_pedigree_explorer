@@ -59,3 +59,7 @@ Please cite both sources when you use the explorer or its exports.
 The site is static, with no server code. `build/36_build_explorer_data.py` regenerates the data files. It expects the trio-survey working directory: the SoySNP50K matrix converted to NumPy, the pairwise distance matrix, the GRIN scrape and the trio-test results. `04_build_trios.py` and `pedigree.py` supply the pedigree parser and name resolver it uses.
 
 Report links take the form `#<accession>-<file>`, where `<file>` is `markers`, `passport`, `segments`, `ideogram`, `pedigree` or `report`.
+
+## License
+
+The code in this repository is released under the [MIT License](LICENSE). The underlying genotype and passport data come from SoySNP50K and USDA GRIN-Global and remain subject to their providers' terms; please cite them as above.
