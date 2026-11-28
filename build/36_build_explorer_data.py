@@ -27,6 +27,8 @@ exec(compile(src, "04_build_trios.py", "exec"), ns)
 import sys
 sys.path.insert(0, str(Path(__file__).parent))
 from pedigree import Cross, Name, cover, norm, parse, split_definitions, strip_prefix  # noqa: E402
+from grin_prose import normalize  # noqa: E402
+
 
 samples, sidx, index, rec_of, conv, D = ns["samples"], ns["sidx"], ns["index"], ns["rec_of"], ns["conv"], ns["D"]
 resolve = ns["resolve"]
@@ -74,6 +76,10 @@ def bc_weights(parts):
     return [1 / len(parts)] * len(parts)
 
 
+# written "parents" that are places, collectors or notes rather than lines
+JUNK = re.compile(r"^(?:.{0,2}|\d+|selection|recurrent selection|(?:four|three|two)[- ]way cross|natural cross|unknown.*|no common name found|.*\b(?:university|province|prefecture|county|china|japan|korea|manchuria|russia|tokyo|illinois|iowa|virginia|maryland|dakota|farm|station|garden|institute|market)\b.*)$", re.I)
+
+
 def term_node(t, defs, depth=0):
     """Return node id for a pedigree term (creating it and its parents)."""
     if t is None or depth > 25:
@@ -89,16 +95,30 @@ def term_node(t, defs, depth=0):
             s = sample_node(hits[0])
             nodes[s].setdefault("match", dict(written=t.name, tier=tier_of(via, hits), alternatives=hits[1:6]))
             return s
-        key = "n:" + norm(t.name)
+        if JUNK.match(t.name.strip(" '\"")):
+            return None
+        k = norm(t.name)
+        key = "n:" + k
         if key not in nodes:
-            nodes[key] = dict(id=key, kind="named", genotyped=False, name=t.name.strip(), pedigree="")
+            nodes[key] = dict(id=key, kind="named", genotyped=False, name=t.name.strip().strip("'\""), pedigree="")
             parents[key] = []
-            sub = t.expansion
-            if sub is None and norm(t.name) in defs:
-                sub = parse(strip_prefix(defs[norm(t.name)]))
-                nodes[key]["pedigree"] = defs[norm(t.name)]
+        if not parents[key]:  # fill an intermediate line's parents from whichever pedigree defines it
+            sub, text = t.expansion, ""
+            if sub is None and k in defs:
+                text = defs[k]
+                sub = parse(text)
             if sub is not None:
-                parents[key] = cross_parents(sub, defs, depth + 1)
+                parents[key] = [p for p in cross_parents(sub, defs, depth + 1) if p["p"] != key]
+                if text:
+                    nodes[key]["pedigree"] = text
+            elif k in defs.get("__sibs__", {}):  # sister line: same parents as its sib
+                sib = defs["__sibs__"][k]
+                hits = resolve(sib)
+                if hits:
+                    s2 = sample_node(sorted(hits, key=lambda h: (("-" in h), h))[0])
+                    expand_sample(s2)
+                    parents[key] = [dict(p) for p in parents[s2] or []]
+                    nodes[key]["pedigree"] = f"sister line of {sib}"
         return key
     # unnamed intermediate cross
     kids = cross_parents(t, defs, depth + 1)
@@ -133,8 +153,9 @@ def expand_sample(s):
     ped = nodes[s]["pedigree"]
     if not ped:
         return
-    main, defs = split_definitions(ped)
-    main = strip_prefix(main)
+    n = nodes[s]
+    main, defs, sibs = normalize(ped, [n.get("name"), n.get("accid"), s, *(n.get("other_names") or [])])
+    defs["__sibs__"] = sibs
     tree = parse(main) if main else None
     if tree is None:
         nodes[s]["ped_parse"] = "unparsed"

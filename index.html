@@ -1,3 +1,11 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font-size:14px}img{max-width:100%}[hidden]{display:none!important}</style>
+</head>
+<body>
 <title>SoySNP50K Pedigree Explorer</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="explorer-home" content="https://claude.ai/artifact/7otBPTEom3mCqsaiC74our">
@@ -182,7 +190,7 @@ td.num, th.num { text-align: right }
       <div style="display:grid;gap:4px"><h2>Lineage haplotypes</h2><p class="status" id="linsrc">Choose a genotyped line to trace its chromosomes back through its genotyped ancestors.</p></div>
       <div class="exports" style="align-items:center">
         <label class="status" for="lindepth">Generations</label>
-        <select id="lindepth"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select>
+        <select id="lindepth"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select>
         <button type="button" class="primary" id="linrun">Trace</button>
         <button type="button" id="linsvg">Save image (.svg)</button>
         <button type="button" id="linpng">Save image (.png)</button>
@@ -360,14 +368,28 @@ function buildElements(ids, focus) {
 function draw() {
   const depth = +$("#depth").value, dir = $("#dir").value;
   const ids = walk(S.focus, depth, dir); S.shown = ids;
+  if (dir !== "down" && $("#lindepth").value !== String(depth)) { $("#lindepth").value = String(Math.min(depth, 10)); LIN.focal = null; }
   const els = buildElements(ids, S.focus);
-  if (S.cy) S.cy.destroy();
-  const cy = S.cy = cytoscape({ container: $("#cy"), elements: els, style: cyStyle(), wheelSensitivity: 0.25,
-    boxSelectionEnabled: true, selectionType: "additive", minZoom: 0.15, maxZoom: 2.5,
-    layout: { name: "dagre", rankDir: "TB", nodeSep: 18, rankSep: 46, edgeSep: 8, animate: false, fit: true, padding: 24 } });
+  // one Cytoscape instance for the page's life: destroying and recreating it leaves stray render callbacks
+  const fresh = !S.cy;
+  if (fresh) S.cy = cytoscape({ container: $("#cy"), elements: [], style: cyStyle(), wheelSensitivity: 0.25,
+    boxSelectionEnabled: true, selectionType: "additive", minZoom: 0.15, maxZoom: 2.5 });
+  const cy = S.cy;
+  cy.batch(() => { cy.elements().remove(); cy.add(els); cy.style(cyStyle()); });
+  cy.layout({ name: "dagre", rankDir: "TB", nodeSep: 18, rankSep: 46, edgeSep: 8, animate: false, fit: true, padding: 24 }).run();
   cy.userPanningEnabled(!selMode);
   const refit = () => { cy.resize(); cy.fit(undefined, 24); if (cy.zoom() > 1.3) { cy.zoom(1.3); cy.center(); } };
   requestAnimationFrame(refit); setTimeout(refit, 250);
+  if (fresh) bindGraphEvents(cy);
+  markCurrent();
+  updateSelInfo();
+  if (S.N.get(S.focus).genotyped) try { history.replaceState(null, "", "#" + S.focus); } catch (e) {}
+  const cut0 = ids.length > 450 ? " (stopped at 450 lines; reduce generations)" : "";
+  $("#benchsrc").textContent = `Uses the lines selected in the graph, or every line shown when nothing is selected.${cut0}`;
+  S.A = S.G = null;
+}
+
+function bindGraphEvents(cy) {
   cy.on("tap", "node", ev => { if (ev.target.data("kind") !== "cross") select(ev.target.id()); });
   cy.on("dbltap", "node", ev => { const id = ev.target.id(); if (S.N.get(id).genotyped || S.N.get(id).parents.length) { S.focus = id; draw(); select(id); } });
   cy.on("select unselect", "node", updateSelInfo);
@@ -387,12 +409,6 @@ function draw() {
   });
   cy.on("mouseout", "node, edge", () => tip.hidden = true);
   cy.on("pan zoom", () => tip.hidden = true);
-  markCurrent();
-  updateSelInfo();
-  if (S.N.get(S.focus).genotyped) try { history.replaceState(null, "", "#" + S.focus); } catch (e) {}
-  const cut = ids.length > 450 ? " (stopped at 450 lines; reduce generations)" : "";
-  $("#benchsrc").textContent = `Uses the lines selected in the graph, or every line shown when nothing is selected.${cut}`;
-  S.A = S.G = null;
 }
 
 let selMode = false;
@@ -1261,3 +1277,6 @@ window.addEventListener("hashchange", () => { const h = decodeURIComponent(locat
 
 init().catch(e => { $("#status").textContent = "Could not load the pedigree data: " + e.message; });
 </script>
+
+</body>
+</html>
