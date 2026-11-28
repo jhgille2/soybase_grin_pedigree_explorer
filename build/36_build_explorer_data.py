@@ -52,16 +52,83 @@ dup = pd.read_csv(W / "duplicate_pairs.tsv", sep="\t")
 
 nodes, parents = {}, {}
 
+# registration articles, PVP numbers and experimental names parsed from GRIN IPR text (scripts/39_registrations.py)
+REG = json.loads((W / "registrations.json").read_text(encoding="utf8")) if (W / "registrations.json").exists() else {}
+
+# SoyBase parentage table (data.soybase.org/annex/Glycine/max/pedigrees): mostly breeding lines, which GRIN
+# usually only mentions in prose. Keyed by normalised name and by synonyms (often PI numbers).
+SB = {}
+_sbp = pd.read_csv(ROOT / "data_raw/soybase_parentage/glyma.mixed.ped.2023-11-08.tsv.gz", sep="\t", dtype=str, encoding="latin1").fillna("")
+for _r in _sbp.itertuples():
+    _ps = list(dict.fromkeys(p.replace("_", " ").strip() for p in (_r.Parent1, _r.Parent2) if p.strip() not in ("", "-", "0")))
+    _e = dict(name=_r.Individual.replace("_", " "), parents=_ps, comment=_r.Comment if _r.Comment not in ("", "0") else "")
+    SB.setdefault(norm(_e["name"]), _e)
+    for _syn in re.split(r"[;,]", _r.Synonyms):
+        if _syn.strip() not in ("", "0"):
+            SB.setdefault(norm(_syn), _e)
+
+
+def sb_lookup(*names):
+    for nm in names:
+        if nm and norm(nm) in SB:
+            return SB[norm(nm)]
+    return None
+
+
+def sb_parents(e, depth):
+    out = []
+    for p in e["parents"]:
+        pid = term_node(Name(p), {}, depth + 1)
+        if pid:
+            out.append(dict(p=pid, w=round(1 / len(e["parents"]), 4), bc=1, src="SoyBase"))
+    if len(out) == 1:
+        out[0]["w"] = 1.0
+    return out
+
+
+def merge_sources(node_id, grin_ps, e, depth):
+    """compare GRIN parents with SoyBase parents; fill from SoyBase when GRIN has none; tag each edge's source"""
+    sb_ps = [p for p in sb_parents(e, depth) if p["p"] != node_id]
+    sb_ids = {p["p"] for p in sb_ps}
+    info = dict(name=e["name"], parents=e["parents"], comment=e["comment"])
+    if not grin_ps:
+        info["status"] = "only source"
+        nodes[node_id]["soybase"] = info
+        return sb_ps
+    def same(gp):  # same node, or names that differ only by a brand prefix or a dropped letter prefix (A3127 / 3127)
+        if gp["p"] in sb_ids:
+            return True
+        a = loose(nodes[gp["p"]].get("name") or "")
+        return any(a and b and (a == b or (min(len(a), len(b)) >= 3 and (a.endswith(b) or b.endswith(a)))) for b in map(loose, e["parents"]))
+    hits = [same(p) for p in grin_ps]
+    full = all(hits) and len(grin_ps) == len(e["parents"])
+    info["status"] = "agrees" if full else "partly agrees" if any(hits) else "disagrees"
+    nodes[node_id]["soybase"] = info
+    for p, h in zip(grin_ps, hits):
+        p["src"] = "GRIN+SoyBase" if h else "GRIN"
+    return grin_ps
+
+
+def loose(name):
+    t = re.sub(r"\b(?:asgrow|pioneer|syngenta|novartis|hartz|dekalb|nk|prosoy|stine|population|cultivar|cv)\b\.?", "", name, flags=re.I)
+    return norm(t)
+
 
 def sample_node(s):
     if s in nodes:
         return s
     r = rec_of.get(s) or {}
+    reg = REG.get(s, {})
+    names = [n["name"] for n in r.get("names", []) if n.get("name")][:6]
+    if reg.get("experimental_name") and reg["experimental_name"] not in names:
+        names.append(reg["experimental_name"])
     nodes[s] = dict(id=s, kind="accession", genotyped=True, name=(r.get("cultivar") or conv.get(s) or ""),
                     accid=r.get("accid") or s, status=r.get("status", ""), origin=r.get("origin", ""),
                     received=r.get("received", ""), developed=r.get("developed", ""), taxon=r.get("taxon", ""),
                     reproductive=r.get("reproductive", ""), ipr=r.get("ipr", ""), pedigree=r.get("pedigree", "") or "",
-                    other_names=[n["name"] for n in r.get("names", []) if n.get("name")][:6])
+                    other_names=names)
+    if reg:
+        nodes[s]["reg"] = reg
     parents[s] = None  # filled lazily
     return s
 
@@ -119,6 +186,9 @@ def term_node(t, defs, depth=0):
                     expand_sample(s2)
                     parents[key] = [dict(p) for p in parents[s2] or []]
                     nodes[key]["pedigree"] = f"sister line of {sib}"
+            e = sb_lookup(t.name, *t.aliases)
+            if e and "soybase" not in nodes[key]:
+                parents[key] = merge_sources(key, parents[key], e, depth)
         return key
     # unnamed intermediate cross
     kids = cross_parents(t, defs, depth + 1)
@@ -150,28 +220,30 @@ def expand_sample(s):
     if parents.get(s) is not None:
         return
     parents[s] = []
-    ped = nodes[s]["pedigree"]
-    if not ped:
-        return
     n = nodes[s]
-    main, defs, sibs = normalize(ped, [n.get("name"), n.get("accid"), s, *(n.get("other_names") or [])])
-    defs["__sibs__"] = sibs
-    tree = parse(main) if main else None
-    if tree is None:
-        nodes[s]["ped_parse"] = "unparsed"
-        return
-    ps = cross_parents(tree, defs) if isinstance(tree, Cross) else cross_parents(tree, defs)
-    ps = [p for p in ps if p["p"] != s]
+    ped = n["pedigree"]
+    ps = []
+    if ped:
+        main, defs, sibs = normalize(ped, [n.get("name"), n.get("accid"), s, *(n.get("other_names") or [])])
+        defs["__sibs__"] = sibs
+        tree = parse(main) if main else None
+        if tree is None:
+            n["ped_parse"] = "unparsed"
+        else:
+            ps = [p for p in cross_parents(tree, defs) if p["p"] != s]
+    e = sb_lookup(n.get("name"), n.get("accid"), *(n.get("other_names") or []))
+    if e:
+        ps = merge_sources(s, ps, e, 0)
     if len(ps) == 1:
         ps[0]["w"] = 1.0
-        nodes[s]["selection"] = True
+        n["selection"] = True
     parents[s] = ps
 
 
 # seeds: every genotyped accession with a written pedigree
 for s in samples:
     r = rec_of.get(s) or {}
-    if (r.get("pedigree") or "").strip():
+    if (r.get("pedigree") or "").strip() or sb_lookup(r.get("cultivar"), r.get("accid"), conv.get(s), REG.get(s, {}).get("experimental_name")):
         sample_node(s)
 changed = True
 while changed:
@@ -208,8 +280,58 @@ for k, s in enumerate(gl):
     nodes[s]["stab"] = dict(het=round(h * 100, 2), miss=round(float(miss[k]) * 100, 2), level=level,
                             same=[dict(id=b, d=round(d * 100, 1), cls=c) for b, d, c in sl[:6]], maxd=round(maxd * 100, 1))
 
+# ---------------------------------------------------------------- phenotypes from GRIN observations (scripts/40)
+PH_CAT = ["Maturity group", "Stem termination type", "Flower color", "Pubescence color", "Pod color", "Hilum color",
+          "Seed coat color", "Seed coat luster"]
+PH_NUM = {"Protein": "% of seed dry weight", "Oil": "% of seed dry weight", "Seed weight": "g per 100 seeds",
+          "Height": "cm", "Yield": "Mg/ha", "Lodging": "score, 1 erect to 5 prostrate", "Oleic": "% of oil", "Linolenic": "% of oil"}
+OBS = {}
+if (W / "grin_observations.jsonl").exists():
+    for line in open(W / "grin_observations.jsonl", encoding="utf8"):
+        rec = json.loads(line)
+        if rec.get("obs"):
+            OBS[rec["sample"]] = rec["obs"]
+
+
+def pheno(obs):
+    by = defaultdict(list)
+    for cat, desc, val, study in obs:
+        by[(cat, desc)].append((val, study))
+    out = dict(cat={}, num={}, resistant=[], susceptible=0, studies=len({o[3] for o in obs if o[3]}))
+    for d in PH_CAT:
+        vals = [v for (c, dd), vs in by.items() if dd.lower() == d.lower() for v, _ in vs]
+        if vals:
+            v = max(set(vals), key=vals.count)
+            v = v.split(" - ", 1)[1] if " - " in v else v
+            if d == "Maturity group":
+                v = re.sub(r"^MATURITY GROUP\s*", "", v, flags=re.I)
+            out["cat"][d] = v[:1].upper() + v[1:].lower() if d != "Maturity group" else v
+    for d, unit in PH_NUM.items():
+        xs = []
+        for (c, dd), vs in by.items():
+            if dd.lower() == d.lower():
+                for v, _ in vs:
+                    try:
+                        xs.append(float(v))
+                    except ValueError:
+                        pass
+        if xs:
+            out["num"][d] = [round(sum(xs) / len(xs), 2 if max(xs) < 10 else 1), len(xs), unit]
+    for (c, dd), vs in by.items():
+        if c.upper() not in ("DISEASE", "NEMATODE", "INSECT"):
+            continue
+        txt = " ".join(v for v, _ in vs)
+        if re.match(r"^\s*(?:R|MR|HR)\b", vs[0][0]) or re.search(r"\bresistan", txt, re.I) and not re.search(r"suscept", txt, re.I):
+            out["resistant"].append(dd[:1].upper() + dd[1:].lower())
+        elif re.search(r"^\s*(?:S|MS|AS|HS)\b|suscept", txt, re.I):
+            out["susceptible"] += 1
+    return out
+
+
 # ---------------------------------------------------------------- trio tests
 for s in gl:
+    if s in OBS:
+        nodes[s]["pheno"] = pheno(OBS[s])
     if s in TR.index:
         r = TR.loc[s]
         nodes[s]["trio"] = dict(outcome=r.outcome, kind=r.kind, npa=round(float(r.npa_rate) * 100, 3),
@@ -226,7 +348,7 @@ for c, ps in parents.items():
     if c not in nodes:
         continue
     for p in ps or []:
-        e = dict(c=c, p=p["p"], w=p["w"], bc=p.get("bc", 1))
+        e = dict(c=c, p=p["p"], w=p["w"], bc=p.get("bc", 1), src=p.get("src", "GRIN"))
         if nodes[c]["genotyped"] and nodes[p["p"]]["genotyped"]:
             row = np.asarray(D[sidx[c]])
             d = float(row[sidx[p["p"]]])

@@ -31,7 +31,7 @@ for old in (DEST / "geno").glob("*"):
 for f in sorted((SRC / "geno").glob("*.txt")):
     shutil.copy2(f, DEST / "geno" / f.name)
 (DEST / "build").mkdir(exist_ok=True)
-for f in ["04_build_trios.py", "pedigree.py", "grin_prose.py", "36_build_explorer_data.py", "37_build_loci.py", "38_export_site.py"]:
+for f in ["04_build_trios.py", "pedigree.py", "grin_prose.py", "36_build_explorer_data.py", "37_build_loci.py", "38_export_site.py", "39_registrations.py", "40_grin_observations.py"]:
     shutil.copy2(ROOT / "scripts" / f, DEST / "build" / f)
 (DEST / ".nojekyll").touch()
 print("exported to", DEST)

@@ -12,6 +12,14 @@ An interactive browser for the written pedigrees of publicly genotyped USDA soyb
   - Thin edges come from a marker screen: the recorded parent should rank among the accessions closest to the line.
 - **Line stability (node outline).** Heterozygosity, and how far accessions sharing a name disagree with each other.
 - **Line card.** GRIN passport fields, the written pedigree, how the pedigree name was matched to an accession, each recorded parent with its verdict, and the trio-test result. For the 941 fully tested lines it adds a chromosome map coloured by parent of origin, with non-parental blocks marked.
+- **Pedigree sources.** Parent links come from GRIN-Global's written pedigrees and from the [SoyBase parentage table](https://www.soybase.org/tools/parentage/).
+  - SoyBase holds mostly breeding lines that GRIN mentions only in prose. It adds 515 parent links and confirms 616.
+  - Where both sources record parents, the card shows whether they agree. They agree on 318 lines, partly agree on 45 and disagree on 31.
+  - Each parent link notes which source records it.
+- **Registration and traits.**
+  - Passports list the registration number, PVP certificate and experimental name.
+  - They also show the registration article, with a DOI link where Crossref has a matching record (556 of 624 citations).
+  - Traits are summarised from GRIN-Global evaluation observations for 2,162 accessions: maturity group, growth habit, flower, pubescence, pod, hilum and seed colours, protein, oil, seed weight, height, yield, lodging, fatty acids, and disease and nematode reactions.
 - **Exports for one line.** A full PDF report, passport and test results (JSON or CSV), marker genotypes (CSV), the haplotype map (PNG or SVG), haplotype segments (CSV) and a pedigree diagram (PNG). Links in the PDF report open this site at the line and offer the matching file.
 - **Lineage haplotypes.** For any genotyped line, a stacked genome view of the line and its genotyped ancestors, 1 to 6 generations back, computed in the browser:
   - Each generation is painted against its own nearest genotyped parents (forward-backward hidden Markov model), and the labels are carried down the pedigree. This follows the chained tracing of PATRIOT (Shook, Lourenco & Singh 2021, *Front. Plant Sci.* 12:676269, [doi:10.3389/fpls.2021.676269](https://doi.org/10.3389/fpls.2021.676269)).
@@ -55,7 +63,9 @@ An interactive browser for the written pedigrees of publicly genotyped USDA soyb
 ## Data sources
 
 - SoySNP50K genotypes: Song Q, Hyten DL, Jia G, et al. (2015) Fingerprinting soybean germplasm and its utility in genomic research. *G3* 5:1999–2006. Wm82.a2 coordinates, distributed through [SoyBase](https://www.soybase.org/).
-- Passport data and pedigree text: [USDA GRIN-Global](https://npgsweb.ars-grin.gov/gringlobal/).
+- Passport data, pedigree text, intellectual-property records and evaluation observations: [USDA GRIN-Global](https://npgsweb.ars-grin.gov/gringlobal/).
+- Parentage of breeding lines: [SoyBase parentage table](https://www.soybase.org/tools/parentage/) (`glyma.mixed.ped.2023-11-08.tsv.gz` from the SoyBase data store).
+- Registration article DOIs: matched through the [Crossref](https://www.crossref.org/) API. A match is accepted only when the journal, volume and first page agree.
 - QTL and gene positions: [SoyBase](https://www.soybase.org/). QTL intervals are from the SoyBase consensus map, and QTL metadata from the legacy SoyBase QTL pages. 50K SNPs are linked to Wm82.a2 gene models through the tables in [SoybaseData](https://github.com/jhgille2/SoybaseData).
   - QTL cM intervals are placed on Wm82.a2 in two steps. Consensus-map SNPs are first converted from Glyma1 to Wm82.a2. A monotone cM-to-bp curve per linkage group is then interpolated. Positions are approximate, often off by 1–2 Mb.
   - Gene IDs without a 50K SNP are placed by interpolating their gene number between tagged genes. Checked by leaving out each tagged gene in turn, this gives a median error of 4 kb, with 95% within 35 kb.

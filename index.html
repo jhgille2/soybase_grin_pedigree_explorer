@@ -226,7 +226,7 @@ td.num, th.num { text-align: right }
     <div id="matout"><p class="empty">Press <b>Compute relationships</b> to build the pedigree (A) and marker (G) relationship matrices for this selection.</p></div>
   </section>
 
-  <p class="foot">Data: SoySNP50K genotypes (Song et al. 2015, Wm82.a2 coordinates) for 20,087 USDA accessions and GRIN-Global passport records. Edges come from parsing each accession's written pedigree. <b>Trio test</b>: every recorded ancestor genotyped; non-parental marker blocks are measured across the genome (consistent / minor ≤5% / substantial 5–25% / incompatible &gt;25% of genome). <b>Marker screen</b>: where only some ancestors are genotyped, a parent is "supported" when it ranks among the closest 1% of all accessions to the child, "partly" at 1–10%, "contradicted" beyond 10%; parents expected to contribute under 25% are not screened. <b>Stability</b>: heterozygosity and divergence between accessions that carry the same name (stable &lt;2%, variable &lt;5% het and &lt;10% divergence). <b>A</b> treats lines as inbred and founders as unrelated; <b>G</b> is VanRaden's matrix on 8,216 thinned SNPs with panel allele frequencies.</p>
+  <p class="foot">Data: SoySNP50K genotypes (Song et al. 2015, Wm82.a2 coordinates) for 20,087 USDA accessions and GRIN-Global passport records. Edges come from parsing each accession's written pedigree, supplemented and cross-checked with the <a href="https://www.soybase.org/tools/parentage/" target="_blank" rel="noopener">SoyBase parentage table</a> (mostly breeding lines GRIN describes only in prose). Registration citations, PVP numbers and experimental names come from GRIN's intellectual-property records, with article DOIs matched through Crossref; traits are summarised from GRIN-Global evaluation observations. <b>Trio test</b>: every recorded ancestor genotyped; non-parental marker blocks are measured across the genome (consistent / minor ≤5% / substantial 5–25% / incompatible &gt;25% of genome). <b>Marker screen</b>: where only some ancestors are genotyped, a parent is "supported" when it ranks among the closest 1% of all accessions to the child, "partly" at 1–10%, "contradicted" beyond 10%; parents expected to contribute under 25% are not screened. <b>Stability</b>: heterozygosity and divergence between accessions that carry the same name (stable &lt;2%, variable &lt;5% het and &lt;10% divergence). <b>A</b> treats lines as inbred and founders as unrelated; <b>G</b> is VanRaden's matrix on 8,216 thinned SNPs with panel allele frequencies.</p>
 </div>
 <div id="toast" hidden></div>
 
@@ -297,6 +297,22 @@ function findNode(q) {
 }
 
 // ---------------------------------------------------------------- edge / node verdicts
+const SRCTXT = { "GRIN": "recorded in GRIN-Global", "SoyBase": "recorded in SoyBase parentage", "GRIN+SoyBase": "recorded in GRIN-Global and SoyBase" };
+function citeText(c) { return `${c.authors ? c.authors + ". " : ""}${c.year}. ${c.title}. ${c.journal} ${c.volume}${c.issue ? "(" + c.issue + ")" : ""}:${c.page}.`; }
+function regHTML(n) {
+  const c = n.reg && n.reg.citation; if (!c) return "";
+  const url = c.doi ? "https://doi.org/" + encodeURI(c.doi) : "https://scholar.google.com/scholar?q=" + encodeURIComponent(`${c.title} ${c.journal} ${c.year}`);
+  return `<p class="note" style="color:var(--ink-2)">Registration article: ${esc(citeText(c))} <a href="${url}" target="_blank" rel="noopener">${c.doi ? "Read the article (DOI) \u2197" : "Search for the article \u2197"}</a></p>`;
+}
+function phenoHTML(p) {
+  const rows = Object.entries(p.cat).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("") +
+    Object.entries(p.num).map(([k, [m, nobs, unit]]) => `<dt>${esc(k)}</dt><dd class="num">${m} <span class="note">${esc(unit)}${nobs > 1 ? `, mean of ${nobs}` : ""}</span></dd>`).join("");
+  const res = p.resistant.length ? `<dt>Resistant to</dt><dd>${esc(p.resistant.slice(0, 12).join("; "))}${p.resistant.length > 12 ? ` and ${p.resistant.length - 12} more` : ""}</dd>` : "";
+  const sus = p.susceptible ? `<dt>Susceptible</dt><dd>${p.susceptible} disease, nematode or insect tests</dd>` : "";
+  if (!rows && !res && !sus) return "";
+  return `<div class="section"><h3>Traits (GRIN-Global observations)</h3><dl class="kv">${rows}${res}${sus}</dl><p class="note">Summarised from ${p.studies} GRIN evaluation stud${p.studies === 1 ? "y" : "ies"}; numbers are means across studies and environments. The registration article usually describes the line's traits in full.</p></div>`;
+}
+
 function edgeInfo(childId, e) {
   const c = S.N.get(childId);
   if (c.trio) {
@@ -401,7 +417,7 @@ function bindGraphEvents(cy) {
       html = `<b>${esc(label(n))}</b><br>${esc(accLabel(n))}` + (n.stab ? `<br>Stability: ${esc(n.stab.level)} (het ${n.stab.het}%)` : "") + (n.trio ? `<br>Trio test: ${esc(n.trio.outcome)}` : "");
     } else {
       const [p, c] = t.id().split(">"); const e = S.N.get(c).parents.find(x => x.p === p); const info = edgeInfo(c, e);
-      html = `<b>${esc(label(S.N.get(p)))} \u2192 ${esc(label(S.N.get(c)))}</b><br>Expected contribution ${Math.round(e.w * 100)}%` + (e.bc > 1 ? ` (recurrent, ${e.bc} doses)` : "") + `<br>${esc(info.text)}`;
+      html = `<b>${esc(label(S.N.get(p)))} \u2192 ${esc(label(S.N.get(c)))}</b><br>Expected contribution ${Math.round(e.w * 100)}%` + (e.bc > 1 ? ` (recurrent, ${e.bc} doses)` : "") + `<br>${esc(info.text)}<br>${esc(SRCTXT[e.src || "GRIN"])}`;
     }
     tip.innerHTML = html; tip.hidden = false;
     const r = $("#cy").getBoundingClientRect(), p = ev.renderedPosition || t.renderedMidpoint();
@@ -450,13 +466,22 @@ async function select(id) {
       ${n.origin ? `<dt>Origin</dt><dd>${esc(n.origin)}</dd>` : ""}
       ${n.received ? `<dt>Received</dt><dd>${esc(n.received)}</dd>` : ""}
       ${n.reproductive ? `<dt>Reproduction</dt><dd>${esc(n.reproductive)}</dd>` : ""}
-      ${n.ipr ? `<dt>IPR</dt><dd>${esc(cleanIpr(n.ipr))}</dd>` : ""}
+      ${n.reg && n.reg.reg_number ? `<dt>Registration</dt><dd>${esc(n.reg.reg_number)}${n.reg.issued ? ", " + esc(n.reg.issued) : ""}</dd>` : ""}
+      ${n.reg && n.reg.pvp ? `<dt>Plant Variety Protection</dt><dd>${n.reg.pvp.map(x => "PVP " + esc(x)).join(", ")}</dd>` : ""}
+      ${n.reg && n.reg.experimental_name ? `<dt>Experimental name</dt><dd class="mono">${esc(n.reg.experimental_name)}</dd>` : ""}
       ${n.other_names && n.other_names.length ? `<dt>Other names</dt><dd>${esc(n.other_names.join(", "))}</dd>` : ""}
-      </dl><a href="${grinUrl(n)}" target="_blank" rel="noopener">Open GRIN-Global record \u2197</a></div>`;
+      </dl>${regHTML(n)}<a href="${grinUrl(n)}" target="_blank" rel="noopener">Open GRIN-Global record \u2197</a></div>`;
+    if (n.pheno) h += phenoHTML(n.pheno);
   } else if (n.kind === "named") {
     h += `<p class="note">This name appears in written pedigrees but matches no genotyped accession, so edges through it cannot be tested.</p>`;
   }
-  if (n.pedigree) h += `<div class="section"><h3>Written pedigree</h3><div class="ped">${esc(n.pedigree)}</div></div>`;
+  if (n.pedigree || n.soybase) {
+    h += `<div class="section"><h3>Pedigree sources</h3>`;
+    if (n.pedigree) h += `<p class="note">GRIN-Global</p><div class="ped">${esc(n.pedigree)}</div>`;
+    if (n.soybase) { const sb = n.soybase, v = sb.status === "agrees" ? "ok" : sb.status === "only source" ? "none" : sb.status === "partly agrees" ? "warn" : "bad";
+      h += `<p class="note">SoyBase parentage (${esc(sb.name)}) ${pill(v, sb.status === "only source" ? "only source" : sb.status + " with GRIN")}</p><div class="ped">${esc(sb.parents.join(" x ") || "parents not recorded")}${sb.comment ? `<br><span class="note">${esc(sb.comment)}</span>` : ""}</div>`; }
+    h += `</div>`;
+  }
   if (n.match) {
     const flag = matchFlag(n);
     h += `<div class="section"><h3>Name match</h3><p style="font-size:.86rem">${flag ? pill("warn", "Uncertain") : pill("ok", "Direct")} Written as <span class="mono">${esc(n.match.written)}</span>, matched by ${esc(n.match.tier)}.${n.match.alternatives.length ? ` Other accessions with this name: <span class="mono">${esc(n.match.alternatives.join(", "))}</span>.` : ""}</p></div>`;
@@ -470,7 +495,7 @@ async function select(id) {
   if (n.parents.length) {
     h += `<div class="section"><h3>Recorded parents</h3><div class="plist">` + n.parents.map(e => {
       const p = S.N.get(e.p), info = edgeInfo(id, e);
-      return `<div class="prow"><div>${pill(info.v, VTXT[info.v])} <b>${esc(label(p))}</b> <span class="note">${Math.round(e.w * 100)}% expected</span><br><span class="note">${esc(info.text)}</span></div>${p.kind !== "cross" ? `<button type="button" data-go="${esc(e.p)}">View</button>` : ""}</div>`;
+      return `<div class="prow"><div>${pill(info.v, VTXT[info.v])} <b>${esc(label(p))}</b> <span class="note">${Math.round(e.w * 100)}% expected</span><br><span class="note">${esc(info.text)}; ${esc(SRCTXT[e.src || "GRIN"])}</span></div>${p.kind !== "cross" ? `<button type="button" data-go="${esc(e.p)}">View</button>` : ""}</div>`;
     }).join("") + `</div></div>`;
   }
   const kids = S.kids.get(id) || [];
@@ -613,7 +638,8 @@ function lineRecord(id) {
     grin_url: grinUrl(n), written_pedigree: n.pedigree || "", name_match: n.match || null, stability: n.stab || null,
     recorded_parents: n.parents.map(e => { const p = S.N.get(e.p), i = edgeInfo(id, e); return { id: e.p, name: label(p), accession: p.genotyped ? (p.accid || e.p) : null,
       genotyped: p.genotyped, expected_contribution: e.w, backcross_doses: e.bc || 1, evidence: i.ev, verdict: VTXT[i.v], detail: i.text,
-      marker_distance_pct: e.d ?? null, closeness_rank_pct: e.rank_pct ?? null }; }),
+      marker_distance_pct: e.d ?? null, closeness_rank_pct: e.rank_pct ?? null, recorded_in: e.src || "GRIN" }; }),
+    registration: n.reg || null, soybase_parentage: n.soybase || null, traits_grin: n.pheno || null,
     trio_test: n.trio || null, explorer_url: HOME + "#" + id, data_source: S.meta.source, generated: new Date().toISOString().slice(0, 10)
   };
 }
@@ -622,6 +648,12 @@ function passportCSV(id) {
   rows.push(["line", "accession", r.accession], ["line", "name", r.name], ["line", "grin_url", r.grin_url], ["line", "explorer_url", r.explorer_url]);
   for (const [k, v] of Object.entries(r.passport)) rows.push(["passport", k, Array.isArray(v) ? v.join("; ") : v]);
   rows.push(["pedigree", "written_pedigree", r.written_pedigree]);
+  if (r.soybase_parentage) rows.push(["pedigree", "soybase_parents", r.soybase_parentage.parents.join(" x ")], ["pedigree", "soybase_vs_grin", r.soybase_parentage.status], ["pedigree", "soybase_comment", r.soybase_parentage.comment]);
+  if (r.registration) { const g = r.registration; rows.push(["registration", "number", g.reg_number || ""], ["registration", "pvp", (g.pvp || []).join("; ")], ["registration", "experimental_name", g.experimental_name || ""]);
+    if (g.citation) rows.push(["registration", "citation", citeText(g.citation)], ["registration", "doi", g.citation.doi || ""]); }
+  if (r.traits_grin) { const t = r.traits_grin; for (const [k, v] of Object.entries(t.cat)) rows.push(["traits", k, v]);
+    for (const [k, [m, nn, u]] of Object.entries(t.num)) rows.push(["traits", `${k} (${u})`, m]);
+    rows.push(["traits", "resistant_to", t.resistant.join("; ")], ["traits", "susceptible_tests", t.susceptible]); }
   if (r.name_match) rows.push(["name_match", "written_as", r.name_match.written], ["name_match", "matched_by", r.name_match.tier], ["name_match", "other_accessions", r.name_match.alternatives.join("; ")]);
   if (r.stability) { const s = r.stability; rows.push(["stability", "level", s.level], ["stability", "heterozygous_pct", s.het], ["stability", "missing_pct", s.miss], ["stability", "same_name_accessions", s.same.map(x => `${x.id} (${x.d}% different)`).join("; ")]); }
   r.recorded_parents.forEach((p, k) => rows.push([`parent_${k + 1}`, "name", p.name], [`parent_${k + 1}`, "accession", p.accession || "not genotyped"],
@@ -693,6 +725,7 @@ async function buildReport(id) {
   h2("Data for this line");
   link("Open this line in the Pedigree Explorer", HOME + "#" + id);
   link("GRIN-Global accession record", grinUrl(n));
+  if (n.reg && n.reg.citation) link(n.reg.citation.doi ? "Registration article" : "Search for the registration article", n.reg.citation.doi ? "https://doi.org/" + n.reg.citation.doi : "https://scholar.google.com/scholar?q=" + encodeURIComponent(`${n.reg.citation.title} ${n.reg.citation.journal} ${n.reg.citation.year}`), n.reg.citation.doi ? "DOI " + n.reg.citation.doi : "");
   link("Marker genotypes", HOME + "#" + id + "-markers", `CSV, ${S.meta.n_snps.toLocaleString()} SNPs`);
   link("Passport and test results", HOME + "#" + id + "-passport", "JSON");
   if (n.trio) { link("Haplotype segments", HOME + "#" + id + "-segments", "CSV"); link("Haplotype map image", HOME + "#" + id + "-ideogram", "PNG"); }
@@ -701,8 +734,14 @@ async function buildReport(id) {
 
   h2("Passport (GRIN-Global)");
   kv([["Accession", n.accid || id], ["Name", n.name], ["Status", n.status], ["Taxon", n.taxon], ["Origin", n.origin], ["Received", n.received],
-      ["Reproduction", n.reproductive], ["Intellectual property", n.ipr ? cleanIpr(n.ipr) : ""], ["Other names", (n.other_names || []).join(", ")]]);
-  if (n.pedigree) { h2("Written pedigree"); para(n.pedigree, 9, INK, "courier"); }
+      ["Reproduction", n.reproductive], ["Registration", n.reg && n.reg.reg_number ? n.reg.reg_number + (n.reg.issued ? ", " + n.reg.issued : "") : ""], ["Plant Variety Protection", n.reg && n.reg.pvp ? n.reg.pvp.map(x => "PVP " + x).join(", ") : ""], ["Experimental name", n.reg ? n.reg.experimental_name : ""], ["Other names", (n.other_names || []).join(", ")]]);
+  if (n.reg && n.reg.citation) para("Registration article: " + citeText(n.reg.citation), 9, INK2);
+  if (n.pheno) { const t = n.pheno; h2("Traits (GRIN-Global observations)");
+    kv([...Object.entries(t.cat), ...Object.entries(t.num).map(([k, [m, nn, u]]) => [k, `${m} ${u}${nn > 1 ? ", mean of " + nn : ""}`]),
+        ["Resistant to", t.resistant.join("; ")], ["Susceptible", t.susceptible ? t.susceptible + " disease, nematode or insect tests" : ""]]);
+    para(`Summarised from ${t.studies} GRIN evaluation studies; numbers are means across studies and environments.`, 8.5, INK3); }
+  if (n.pedigree) { h2("Written pedigree (GRIN-Global)"); para(n.pedigree, 9, INK, "courier"); }
+  if (n.soybase) { h2("SoyBase parentage"); para(`${n.soybase.name}: ${n.soybase.parents.join(" x ") || "parents not recorded"} (${n.soybase.status === "only source" ? "only source" : n.soybase.status + " with GRIN"})${n.soybase.comment ? ". " + n.soybase.comment : ""}`, 9.5, INK); }
   if (n.match) { h2("Name match"); para(`Written as "${n.match.written}", matched to this accession by ${n.match.tier}.` + (n.match.alternatives.length ? ` Other accessions carry the same name: ${n.match.alternatives.join(", ")}.` : "") + (matchFlag(n) ? " Treat this match as uncertain." : ""), 9.5, INK); }
   if (n.stab) { const s = n.stab; h2("Line stability");
     kv([["Assessment", s.level], ["Heterozygous calls", s.het + "%"], ["Missing calls", s.miss + "%"], ["Same-name accessions", s.same.map(x => `${x.id} (${x.d}% of markers differ)`).join("; ")]]); }
