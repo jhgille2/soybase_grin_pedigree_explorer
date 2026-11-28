@@ -1,0 +1,883 @@
+<title>SoySNP50K Pedigree Explorer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="explorer-home" content="https://claude.ai/artifact/7otBPTEom3mCqsaiC74our">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+/* Layout: control strip on top; pedigree canvas left, line card right; selection workbench below. */
+:root {
+  --bg: #f6f7f4; --surface: #ffffff; --surface-2: #eef0ea; --line: #d9ddd2; --ink: #16190f; --ink-2: #4c5244; --ink-3: #7b8270;
+  --accent: #2f6b3a; --accent-soft: #dcebd9; --focus: #1f5fae;
+  --ok: #2f8f5b; --warn: #c98a00; --bad: #c8412e; --none: #a3a89a;
+  --c1: #2a78d6; --c2: #eb6834; --c3: #1baf7a; --c4: #eda100; --c5: #6250d6; --c6: #9a9994;
+  --heat0: #f1f5fb; --heat1: #1f4f8f;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-head: "IBM Plex Sans Condensed", "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12140f; --surface: #1b1e17; --surface-2: #23271e; --line: #343a2d; --ink: #eef0e8; --ink-2: #b9bfae; --ink-3: #868d7b;
+  --accent: #8cc792; --accent-soft: #24362a; --focus: #7fb0f0;
+  --ok: #4fbf7f; --warn: #e6a92a; --bad: #ef6a55; --none: #5d6354;
+  --c1: #5b9be6; --c2: #f08a5d; --c3: #3fc893; --c4: #f2b632; --c5: #8a7cf0; --c6: #9a9994;
+  --heat0: #1d2430; --heat1: #8fbaf2; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12140f; --surface: #1b1e17; --surface-2: #23271e; --line: #343a2d; --ink: #eef0e8; --ink-2: #b9bfae; --ink-3: #868d7b;
+  --accent: #8cc792; --accent-soft: #24362a; --focus: #7fb0f0;
+  --ok: #4fbf7f; --warn: #e6a92a; --bad: #ef6a55; --none: #5d6354;
+  --c1: #5b9be6; --c2: #f08a5d; --c3: #3fc893; --c4: #f2b632; --c5: #8a7cf0; --c6: #9a9994;
+  --heat0: #1d2430; --heat1: #8fbaf2; color-scheme: dark }
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 14px; line-height: 1.45 }
+.wrap { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 18px 40px; max-width: 1500px; margin: 0 auto; display: grid; gap: 16px }
+h1, h2, h3 { font-family: var(--font-head); font-weight: 600; text-wrap: balance; margin: 0 }
+h1 { font-size: 1.55rem; letter-spacing: .01em }
+h2 { font-size: 1.15rem }
+h3 { font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-3) }
+p { margin: 0 }
+.lede { color: var(--ink-2); max-width: 78ch }
+.mono, .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums }
+a { color: var(--focus) }
+button, select, input { font: inherit; color: var(--ink) }
+button { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 11px; cursor: pointer }
+button:hover { border-color: var(--ink-3) }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--surface) }
+button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent) }
+button:disabled { opacity: .5; cursor: default }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px }
+input[type=search], select { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px }
+
+.controls { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px }
+.field { display: grid; gap: 4px; min-width: 0 }
+.field label { font-size: .72rem; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-3) }
+#q { width: min(320px, 70vw) }
+.depthrow { display: flex; align-items: center; gap: 8px }
+.spacer { flex: 1 }
+.status { color: var(--ink-3); font-size: .85rem }
+
+.main { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 16px; align-items: start }
+@media (max-width: 980px) { .main { grid-template-columns: minmax(0, 1fr) } }
+.graphbox { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; position: relative; min-width: 0; overflow: hidden }
+#cy { height: min(68vh, 720px); min-height: 380px; width: 100% }
+.graphbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 10px; border-top: 1px solid var(--line); font-size: .85rem; color: var(--ink-2) }
+#tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--bg); font-size: .78rem; padding: 6px 8px; border-radius: 6px; max-width: 280px; z-index: 5; line-height: 1.35 }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 10px 12px; font-size: .8rem; color: var(--ink-2); border-top: 1px solid var(--line) }
+.legend span { display: inline-flex; align-items: center; gap: 6px }
+.lg-line { width: 26px; height: 0; border-top-width: 3px; border-top-style: solid; display: inline-block }
+.lg-node { width: 18px; height: 12px; border-radius: 3px; display: inline-block; border: 3px solid var(--ink-3); background: var(--surface) }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 14px; min-width: 0 }
+.card header { display: grid; gap: 2px }
+.card .sub { color: var(--ink-2); font-size: .88rem }
+.kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 12px; font-size: .86rem }
+.kv dt { color: var(--ink-3) }
+.kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere }
+.pill { display: inline-flex; align-items: center; gap: 5px; font-size: .76rem; font-weight: 500; border-radius: 999px; padding: 2px 9px; border: 1px solid currentColor }
+.pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor }
+.v-ok { color: var(--ok) } .v-warn { color: var(--warn) } .v-bad { color: var(--bad) } .v-none { color: var(--ink-3) }
+.section { display: grid; gap: 6px }
+.ped { font-family: var(--font-mono); font-size: .78rem; background: var(--surface-2); padding: 7px 9px; border-radius: 6px; overflow-wrap: anywhere }
+.plist { display: grid; gap: 6px }
+.prow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: .85rem }
+.prow button { padding: 2px 8px; font-size: .78rem }
+#ideo svg { width: 100%; height: auto; display: block }
+.ancleg { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .78rem; color: var(--ink-2) }
+.ancleg i { width: 11px; height: 11px; border-radius: 2px; display: inline-block; vertical-align: -1px; margin-right: 4px }
+.note { font-size: .8rem; color: var(--ink-3) }
+.banner { background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 8px; padding: 10px 12px; display: grid; gap: 8px; justify-items: start; font-size: .88rem }
+.card .exports button { font-size: .82rem; padding: 5px 9px }
+.empty { color: var(--ink-3); font-size: .9rem }
+
+.bench { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 14px }
+.benchhead { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; justify-content: space-between }
+.stats { display: flex; flex-wrap: wrap; gap: 10px }
+.stat { background: var(--surface-2); border-radius: 8px; padding: 8px 12px; min-width: 110px }
+.stat b { display: block; font-family: var(--font-mono); font-size: 1.15rem; font-weight: 500 }
+.stat span { font-size: .75rem; color: var(--ink-3) }
+.exports { display: flex; flex-wrap: wrap; gap: 8px }
+.mats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px }
+.mat { display: grid; gap: 6px; min-width: 0 }
+.mat canvas { width: 100%; height: auto; aspect-ratio: 1; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-2); image-rendering: pixelated; max-width: 100% }
+.scale { display: flex; align-items: center; gap: 6px; font-size: .75rem; color: var(--ink-3) }
+.scale i { flex: 1; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--heat0), var(--heat1)) }
+.tablewrap { overflow-x: auto }
+table { border-collapse: collapse; width: 100%; font-size: .84rem }
+th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); white-space: nowrap }
+th { font-weight: 500; color: var(--ink-3); font-size: .74rem; text-transform: uppercase; letter-spacing: .05em }
+td.num, th.num { text-align: right }
+.bars { display: grid; gap: 4px }
+.bar { display: grid; grid-template-columns: minmax(0, 190px) minmax(0, 1fr) 52px; gap: 8px; align-items: center; font-size: .82rem }
+.bar div { height: 10px; background: var(--surface-2); border-radius: 0 4px 4px 0 }
+.bar div i { display: block; height: 100%; background: var(--c1); border-radius: 0 4px 4px 0 }
+.bar span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+#toast { position: fixed; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: .88rem; z-index: 20 }
+.foot { font-size: .8rem; color: var(--ink-3); max-width: 100ch }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important } }
+</style>
+
+<div class="wrap">
+  <header style="display:grid;gap:6px">
+    <h1>SoySNP50K Pedigree Explorer</h1>
+    <p class="lede">Written GRIN pedigrees of the publicly genotyped USDA soybean collection, checked against SoySNP50K markers. Edges show how well the markers support each recorded parent; outlines show how stable a line's own genotype is. Choose a line, walk back through its ancestors, and export the selection with pedigree and marker relationship matrices.</p>
+  </header>
+
+  <form class="controls" id="controls" autocomplete="off">
+    <div class="field">
+      <label for="q">Line (name or PI)</label>
+      <input type="search" id="q" list="names" placeholder="e.g. Holladay, PI 548655, Essex">
+      <datalist id="names"></datalist>
+    </div>
+    <div class="field">
+      <label for="dir">Walk</label>
+      <select id="dir">
+        <option value="up">Ancestors</option>
+        <option value="down">Descendants</option>
+        <option value="both">Both</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="depth">Generations</label>
+      <div class="depthrow"><input type="range" id="depth" min="1" max="10" value="4"><span id="depthv" class="num">4</span></div>
+    </div>
+    <button class="primary" type="submit">Show pedigree</button>
+    <span class="spacer"></span>
+    <span class="status" id="status">Loading pedigree data…</span>
+  </form>
+
+  <div class="main">
+    <section class="graphbox" aria-label="Pedigree graph">
+      <div id="cy"></div>
+      <div id="tip" hidden></div>
+      <div class="graphbar">
+        <button type="button" id="selmode" aria-pressed="false" title="When on, dragging on the background draws a selection box">Box select</button>
+        <button type="button" id="selall">Select all shown</button>
+        <button type="button" id="selclear">Clear selection</button>
+        <button type="button" id="fit">Fit</button>
+        <span id="selinfo"></span>
+      </div>
+      <div class="legend" aria-label="Legend">
+        <span><i class="lg-line" style="border-top-color:var(--ok)"></i>Supported</span>
+        <span><i class="lg-line" style="border-top-color:var(--warn)"></i>Partly supported</span>
+        <span><i class="lg-line" style="border-top-color:var(--bad)"></i>Contradicted</span>
+        <span><i class="lg-line" style="border-top-color:var(--none);border-top-style:dotted"></i>Not testable</span>
+        <span><i class="lg-line" style="border-top-color:var(--ink-3);border-top-width:4px"></i>thick = full trio test</span>
+        <span><i class="lg-line" style="border-top-color:var(--ink-3);border-top-width:1.5px"></i>thin = marker screen</span>
+        <span><i class="lg-node" style="border-color:var(--ink-3)"></i>stable line</span>
+        <span><i class="lg-node" style="border-color:var(--warn)"></i>variable</span>
+        <span><i class="lg-node" style="border-color:var(--bad)"></i>unstable</span>
+        <span><i class="lg-node" style="border-style:dashed;background:transparent"></i>not genotyped</span>
+        <span><b class="mono" style="color:var(--warn)">≈</b>&nbsp;uncertain name match</span>
+      </div>
+    </section>
+
+    <aside class="card" id="card" aria-live="polite"><p class="empty">Select a line in the graph to see its passport, tests and haplotype map.</p></aside>
+  </div>
+
+  <section class="bench" id="bench" aria-label="Selection workbench">
+    <div class="benchhead">
+      <div style="display:grid;gap:4px"><h2>Selection workbench</h2><p class="status" id="benchsrc">Uses the lines selected in the graph, or every line shown when nothing is selected.</p></div>
+      <button class="primary" type="button" id="compute">Compute relationships</button>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div class="exports">
+      <button type="button" data-exp="ped">Pedigree table (.csv)</button>
+      <button type="button" data-exp="geno">Marker genotypes (.csv)</button>
+      <button type="button" data-exp="A">Pedigree matrix A (.csv)</button>
+      <button type="button" data-exp="G">Marker matrix G (.csv)</button>
+      <button type="button" data-exp="pairs">A vs G pairs (.csv)</button>
+    </div>
+    <div id="matout"><p class="empty">Press <b>Compute relationships</b> to build the pedigree (A) and marker (G) relationship matrices for this selection.</p></div>
+  </section>
+
+  <p class="foot">Data: SoySNP50K genotypes (Song et al. 2015, Wm82.a2 coordinates) for 20,087 USDA accessions and GRIN-Global passport records. Edges come from parsing each accession's written pedigree. <b>Trio test</b>: every recorded ancestor genotyped; non-parental marker blocks are measured across the genome (consistent / minor ≤5% / substantial 5–25% / incompatible &gt;25% of genome). <b>Marker screen</b>: where only some ancestors are genotyped, a parent is "supported" when it ranks among the closest 1% of all accessions to the child, "partly" at 1–10%, "contradicted" beyond 10%; parents expected to contribute under 25% are not screened. <b>Stability</b>: heterozygosity and divergence between accessions that carry the same name (stable &lt;2%, variable &lt;5% het and &lt;10% divergence). <b>A</b> treats lines as inbred and founders as unrelated; <b>G</b> is VanRaden's matrix on 8,216 thinned SNPs with panel allele frequencies.</p>
+</div>
+<div id="toast" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.28.1/cytoscape.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dagre/0.8.5/dagre.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/cytoscape-dagre@2.5.0/cytoscape-dagre.min.js"></script>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+// exports always use the light palette so images and PDFs print well whatever the viewer's theme
+const LIGHT = { "--bg": "#ffffff", "--surface": "#ffffff", "--surface-2": "#eef0ea", "--line": "#d9ddd2", "--ink": "#16190f", "--ink-2": "#4c5244",
+  "--ink-3": "#7b8270", "--accent": "#2f6b3a", "--accent-soft": "#dcebd9", "--focus": "#1f5fae", "--ok": "#2f8f5b", "--warn": "#c98a00",
+  "--bad": "#c8412e", "--none": "#a3a89a", "--c1": "#2a78d6", "--c2": "#eb6834", "--c3": "#1baf7a", "--c4": "#eda100", "--c5": "#6250d6", "--c6": "#9a9994" };
+let EXPORT = null;
+const css = v => (EXPORT && EXPORT[v]) || getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const S = { N: new Map(), kids: new Map(), gen: new Map(), meta: null, paint: null, snps: null, geno: new Map(),
+            focus: "PI572239", cy: null, shown: [], A: null, G: null, matIds: null };
+try { cytoscape.use(cytoscapeDagre); } catch (e) {}
+
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 3200); }
+function label(n) { return n.name || (n.accid || n.id); }
+function accLabel(n) { return n.genotyped ? (n.accid || n.id) : (n.kind === "cross" ? "intermediate cross" : "not genotyped"); }
+
+// ---------------------------------------------------------------- data
+async function loadJSON(u) { const r = await fetch(u); if (!r.ok) throw new Error(u + " " + r.status); return r.json(); }
+async function init() {
+  const g = await loadJSON("graph.json");
+  S.meta = g.meta;
+  for (const n of g.nodes) { S.N.set(n.id, n); S.kids.set(n.id, []); }
+  for (const n of g.nodes) for (const e of n.parents) if (S.kids.has(e.p)) S.kids.get(e.p).push(n.id);
+  // generation index for the coancestry recursion (parents always earlier)
+  const visiting = new Set();
+  const gen = id => {
+    if (S.gen.has(id)) return S.gen.get(id);
+    if (visiting.has(id)) return 0;
+    visiting.add(id);
+    const n = S.N.get(id); let v = 0;
+    n.parents = n.parents.filter(e => S.N.has(e.p) && !visiting.has(e.p));
+    for (const e of n.parents) v = Math.max(v, gen(e.p) + 1);
+    visiting.delete(id); S.gen.set(id, v); return v;
+  };
+  for (const id of S.N.keys()) gen(id);
+  const dl = $("#names"); const frag = document.createDocumentFragment();
+  for (const n of g.nodes) if (n.genotyped) { const o = document.createElement("option"); o.value = n.name ? `${n.name} \u2014 ${n.accid}` : n.accid; frag.appendChild(o); }
+  dl.appendChild(frag);
+  const h = decodeURIComponent(location.hash.slice(1)), route = parseRoute(h);
+  if (route) { S.focus = route.id; S.pending = route; }
+  else if (h && S.N.has(h)) S.focus = h;
+  $("#q").value = label(S.N.get(S.focus));
+  $("#status").textContent = `${S.N.size.toLocaleString()} lines in the pedigree graph, ${g.nodes.filter(n => n.genotyped).length.toLocaleString()} genotyped`;
+  draw();
+  select(S.focus);
+}
+
+function findNode(q) {
+  q = q.trim(); if (!q) return null;
+  const m = q.match(/\u2014\s*(.+)$/); if (m) q = m[1];
+  const k = q.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  let hit = null;
+  for (const n of S.N.values()) {
+    const keys = [n.id, n.accid, n.name].filter(Boolean).map(s => s.toUpperCase().replace(/[^A-Z0-9]/g, ""));
+    if (keys.includes(k)) { if (n.genotyped) return n; hit = hit || n; }
+  }
+  if (hit) return hit;
+  for (const n of S.N.values()) if ((n.name || "").toUpperCase().includes(q.toUpperCase()) && n.genotyped) return n;
+  return null;
+}
+
+// ---------------------------------------------------------------- edge / node verdicts
+function edgeInfo(childId, e) {
+  const c = S.N.get(childId);
+  if (c.trio) {
+    const o = c.trio.outcome;
+    return { ev: "trio", v: (o === "consistent" || o === "minor") ? "ok" : o === "substantial" ? "warn" : "bad",
+             text: `Trio test: ${o} (${c.trio.foreign}% of genome in non-parental blocks)` };
+  }
+  if (e.rank_pct != null && e.w >= 0.25) {
+    const v = e.rank_pct <= 1 ? "ok" : e.rank_pct <= 10 ? "warn" : "bad";
+    return { ev: "screen", v, text: `Marker screen: parent is closer than ${(100 - e.rank_pct).toFixed(1)}% of accessions (rank ${e.rank_pct}%)` };
+  }
+  if (e.rank_pct != null) return { ev: "none", v: "none", text: `Expected contribution ${Math.round(e.w * 100)}% is too small to screen` };
+  return { ev: "none", v: "none", text: "Not testable: parent or child not genotyped" };
+}
+const VCOL = { ok: "--ok", warn: "--warn", bad: "--bad", none: "--none" };
+const VTXT = { ok: "Supported", warn: "Partly supported", bad: "Contradicted", none: "Not testable" };
+function matchFlag(n) { return n.match && (n.match.alternatives.length || !["accession number", "cultivar name", "sub-line of accession"].includes(n.match.tier)); }
+
+// ---------------------------------------------------------------- subgraph walk + drawing
+function walk(focus, depth, dir) {
+  const out = new Set([focus]); let front = [focus];
+  for (let d = 0; d < depth && front.length; d++) {
+    const nxt = [];
+    for (const id of front) {
+      const n = S.N.get(id);
+      if (dir !== "down") for (const e of n.parents) if (!out.has(e.p)) { out.add(e.p); nxt.push(e.p); }
+      if (dir !== "up") for (const k of S.kids.get(id) || []) if (!out.has(k)) { out.add(k); nxt.push(k); }
+    }
+    front = nxt;
+    if (out.size > 450) break;
+  }
+  return [...out];
+}
+
+function cyStyle() {
+  return [
+    { selector: "node", style: { "shape": "round-rectangle", "width": "label", "height": "label", "padding": "7px",
+      "label": "data(label)", "text-wrap": "wrap", "text-valign": "center", "text-halign": "center", "font-family": "IBM Plex Sans, system-ui, sans-serif",
+      "font-size": 11, "color": css("--ink"), "background-color": css("--surface"), "border-width": 2.5, "border-color": css("--ink-3") } },
+    { selector: "node[stab = 'variable']", style: { "border-color": css("--warn"), "border-width": 3.5 } },
+    { selector: "node[stab = 'unstable']", style: { "border-color": css("--bad"), "border-width": 3.5, "border-style": "double" } },
+    { selector: "node[?ungeno]", style: { "border-style": "dashed", "border-color": css("--ink-3"), "background-opacity": 0, "color": css("--ink-2") } },
+    { selector: "node[kind = 'cross']", style: { "shape": "diamond", "label": "", "width": 14, "height": 14, "padding": 0, "background-color": css("--ink-3"), "background-opacity": 1, "border-width": 0 } },
+    { selector: "node[?focus]", style: { "background-color": css("--accent-soft"), "font-weight": 600 } },
+    { selector: "node:selected", style: { "overlay-color": css("--focus"), "overlay-opacity": 0.18, "overlay-padding": 5 } },
+    { selector: "node.current", style: { "underlay-color": css("--focus"), "underlay-opacity": 0.35, "underlay-padding": 6 } },
+    { selector: "edge", style: { "curve-style": "bezier", "target-arrow-shape": "triangle", "arrow-scale": 0.8, "width": 1.5,
+      "line-color": "data(col)", "target-arrow-color": "data(col)" } },
+    { selector: "edge[ev = 'trio']", style: { "width": 3.5 } },
+    { selector: "edge[ev = 'none']", style: { "line-style": "dotted", "width": 1.2 } },
+  ];
+}
+
+function buildElements(ids, focus) {
+  const set = new Set(ids), els = [];
+  for (const id of ids) {
+    const n = S.N.get(id);
+    const flag = matchFlag(n) ? " \u2248" : "";
+    const lab = n.kind === "cross" ? "" : (n.genotyped ? `${label(n)}${flag}\n${n.name ? n.accid : ""}`.trim() : label(n));
+    els.push({ data: { id, label: lab, kind: n.kind, ungeno: !n.genotyped && n.kind !== "cross", stab: n.stab ? n.stab.level : "", focus: id === focus } });
+  }
+  for (const id of ids) for (const e of S.N.get(id).parents) if (set.has(e.p)) {
+    const info = edgeInfo(id, e);
+    els.push({ data: { id: `${e.p}>${id}`, source: e.p, target: id, ev: info.ev, v: info.v, col: css(VCOL[info.v]) } });
+  }
+  return els;
+}
+
+function draw() {
+  const depth = +$("#depth").value, dir = $("#dir").value;
+  const ids = walk(S.focus, depth, dir); S.shown = ids;
+  const els = buildElements(ids, S.focus);
+  if (S.cy) S.cy.destroy();
+  const cy = S.cy = cytoscape({ container: $("#cy"), elements: els, style: cyStyle(), wheelSensitivity: 0.25,
+    boxSelectionEnabled: true, selectionType: "additive", minZoom: 0.15, maxZoom: 2.5,
+    layout: { name: "dagre", rankDir: "TB", nodeSep: 18, rankSep: 46, edgeSep: 8, animate: false, fit: true, padding: 24 } });
+  cy.userPanningEnabled(!selMode);
+  const refit = () => { cy.resize(); cy.fit(undefined, 24); if (cy.zoom() > 1.3) { cy.zoom(1.3); cy.center(); } };
+  requestAnimationFrame(refit); setTimeout(refit, 250);
+  cy.on("tap", "node", ev => { if (ev.target.data("kind") !== "cross") select(ev.target.id()); });
+  cy.on("dbltap", "node", ev => { const id = ev.target.id(); if (S.N.get(id).genotyped || S.N.get(id).parents.length) { S.focus = id; draw(); select(id); } });
+  cy.on("select unselect", "node", updateSelInfo);
+  const tip = $("#tip");
+  cy.on("mouseover", "node, edge", ev => {
+    const t = ev.target; let html;
+    if (t.isNode()) {
+      const n = S.N.get(t.id());
+      html = `<b>${esc(label(n))}</b><br>${esc(accLabel(n))}` + (n.stab ? `<br>Stability: ${esc(n.stab.level)} (het ${n.stab.het}%)` : "") + (n.trio ? `<br>Trio test: ${esc(n.trio.outcome)}` : "");
+    } else {
+      const [p, c] = t.id().split(">"); const e = S.N.get(c).parents.find(x => x.p === p); const info = edgeInfo(c, e);
+      html = `<b>${esc(label(S.N.get(p)))} \u2192 ${esc(label(S.N.get(c)))}</b><br>Expected contribution ${Math.round(e.w * 100)}%` + (e.bc > 1 ? ` (recurrent, ${e.bc} doses)` : "") + `<br>${esc(info.text)}`;
+    }
+    tip.innerHTML = html; tip.hidden = false;
+    const r = $("#cy").getBoundingClientRect(), p = ev.renderedPosition || t.renderedMidpoint();
+    tip.style.left = Math.min(p.x + 14, r.width - 290) + "px"; tip.style.top = (p.y + 14) + "px";
+  });
+  cy.on("mouseout", "node, edge", () => tip.hidden = true);
+  cy.on("pan zoom", () => tip.hidden = true);
+  markCurrent();
+  updateSelInfo();
+  if (S.N.get(S.focus).genotyped) try { history.replaceState(null, "", "#" + S.focus); } catch (e) {}
+  const cut = ids.length > 450 ? " (stopped at 450 lines; reduce generations)" : "";
+  $("#benchsrc").textContent = `Uses the lines selected in the graph, or every line shown when nothing is selected.${cut}`;
+  S.A = S.G = null;
+}
+
+let selMode = false;
+$("#selmode").onclick = () => { selMode = !selMode; $("#selmode").setAttribute("aria-pressed", selMode); S.cy && S.cy.userPanningEnabled(!selMode); };
+$("#selall").onclick = () => S.cy.nodes().not("[kind = 'cross']").select();
+$("#selclear").onclick = () => S.cy.nodes().unselect();
+$("#fit").onclick = () => S.cy.fit(undefined, 24);
+function selection() {
+  const sel = S.cy ? S.cy.nodes(":selected").not("[kind = 'cross']").map(n => n.id()) : [];
+  return sel.length ? sel : S.shown.filter(id => S.N.get(id).kind !== "cross");
+}
+function updateSelInfo() {
+  const n = S.cy ? S.cy.nodes(":selected").not("[kind = 'cross']").length : 0;
+  $("#selinfo").textContent = n ? `${n} selected` : `${S.shown.filter(id => S.N.get(id).kind !== "cross").length} shown, none selected \u00b7 shift-drag or Box select to choose`;
+  renderStats();
+}
+function markCurrent() { if (!S.cy) return; S.cy.nodes().removeClass("current"); if (S.current) S.cy.$id(S.current).addClass("current"); }
+
+$("#depth").oninput = () => $("#depthv").textContent = $("#depth").value;
+$("#controls").onsubmit = ev => {
+  ev.preventDefault();
+  const n = findNode($("#q").value);
+  if (!n) { toast("No line by that name or PI in the pedigree graph."); return; }
+  S.focus = n.id; draw(); select(n.id);
+};
+
+// ---------------------------------------------------------------- line card
+function pill(v, text) { return `<span class="pill v-${v}">${esc(text)}</span>`; }
+function cleanIpr(t) { t = String(t).replace(/^[^>]*">\s*/, "").replace(/\s+/g, " ").trim(); const m = t.match(/(PVP\s*\d+|CV-\d+|PL-\d+|GP-\d+|PATENT[^.]*)/gi); return (m ? [...new Set(m)].join("; ") + " \u00b7 " : "") + (t.length > 140 ? t.slice(0, 140) + "\u2026" : t); }
+function grinUrl(n) { return "https://npgsweb.ars-grin.gov/gringlobal/accessiondetail?accid=" + encodeURIComponent(n.accid || n.id); }
+
+async function select(id) {
+  S.current = id; markCurrent();
+  const n = S.N.get(id), card = $("#card");
+  let h = `<header><h2>${esc(label(n))}</h2><span class="sub mono">${esc(accLabel(n))}</span></header>`;
+  if (n.genotyped) {
+    h += `<div class="section"><h3>Passport (GRIN-Global)</h3><dl class="kv">
+      ${n.status ? `<dt>Status</dt><dd>${esc(n.status)}</dd>` : ""}
+      ${n.origin ? `<dt>Origin</dt><dd>${esc(n.origin)}</dd>` : ""}
+      ${n.received ? `<dt>Received</dt><dd>${esc(n.received)}</dd>` : ""}
+      ${n.reproductive ? `<dt>Reproduction</dt><dd>${esc(n.reproductive)}</dd>` : ""}
+      ${n.ipr ? `<dt>IPR</dt><dd>${esc(cleanIpr(n.ipr))}</dd>` : ""}
+      ${n.other_names && n.other_names.length ? `<dt>Other names</dt><dd>${esc(n.other_names.join(", "))}</dd>` : ""}
+      </dl><a href="${grinUrl(n)}" target="_blank" rel="noopener">Open GRIN-Global record \u2197</a></div>`;
+  } else if (n.kind === "named") {
+    h += `<p class="note">This name appears in written pedigrees but matches no genotyped accession, so edges through it cannot be tested.</p>`;
+  }
+  if (n.pedigree) h += `<div class="section"><h3>Written pedigree</h3><div class="ped">${esc(n.pedigree)}</div></div>`;
+  if (n.match) {
+    const flag = matchFlag(n);
+    h += `<div class="section"><h3>Name match</h3><p style="font-size:.86rem">${flag ? pill("warn", "Uncertain") : pill("ok", "Direct")} Written as <span class="mono">${esc(n.match.written)}</span>, matched by ${esc(n.match.tier)}.${n.match.alternatives.length ? ` Other accessions with this name: <span class="mono">${esc(n.match.alternatives.join(", "))}</span>.` : ""}</p></div>`;
+  }
+  if (n.stab) {
+    const s = n.stab, v = s.level === "stable" ? "ok" : s.level === "variable" ? "warn" : "bad";
+    h += `<div class="section"><h3>Line stability</h3><p>${pill(v, s.level[0].toUpperCase() + s.level.slice(1))}</p><dl class="kv">
+      <dt>Heterozygous calls</dt><dd class="num">${s.het}%</dd><dt>Missing calls</dt><dd class="num">${s.miss}%</dd>
+      ${s.same.length ? `<dt>Same-name accessions</dt><dd>${s.same.map(x => `<span class="mono">${esc(x.id)}</span> ${x.d}% diff`).join("<br>")}</dd>` : ""}</dl></div>`;
+  }
+  if (n.parents.length) {
+    h += `<div class="section"><h3>Recorded parents</h3><div class="plist">` + n.parents.map(e => {
+      const p = S.N.get(e.p), info = edgeInfo(id, e);
+      return `<div class="prow"><div>${pill(info.v, VTXT[info.v])} <b>${esc(label(p))}</b> <span class="note">${Math.round(e.w * 100)}% expected</span><br><span class="note">${esc(info.text)}</span></div>${p.kind !== "cross" ? `<button type="button" data-go="${esc(e.p)}">View</button>` : ""}</div>`;
+    }).join("") + `</div></div>`;
+  }
+  const kids = S.kids.get(id) || [];
+  if (kids.length) h += `<p class="note">Recorded as a parent of ${kids.length} line${kids.length > 1 ? "s" : ""} in the graph.</p>`;
+  if (n.trio) {
+    const t = n.trio;
+    h += `<div class="section"><h3>Trio test and haplotype map</h3><dl class="kv"><dt>Outcome</dt><dd>${esc(t.outcome)} (${esc(t.kind)})</dd>
+      <dt>Non-parental markers</dt><dd class="num">${t.npa}%</dd><dt>Genome in non-parental blocks</dt><dd class="num">${t.foreign}% (${t.blocks} blocks)</dd>
+      ${t.p1 != null ? `<dt>Share from first parent</dt><dd class="num">${Math.round(t.p1 * 100)}%</dd>` : ""}</dl><div id="ideo"><p class="empty">Drawing haplotype map\u2026</p></div></div>`;
+  }
+  if (n.genotyped) h += `<div class="section"><h3>Export this line</h3><div class="exports">
+      <button type="button" class="primary" data-lx="report">Full report (.pdf)</button>
+      <button type="button" data-lx="passport-json">Passport and tests (.json)</button>
+      <button type="button" data-lx="passport-csv">Passport and tests (.csv)</button>
+      <button type="button" data-lx="markers">Marker genotypes (.csv)</button>
+      ${n.trio ? `<button type="button" data-lx="ideo-png">Haplotype map (.png)</button>
+      <button type="button" data-lx="ideo-svg">Haplotype map (.svg)</button>
+      <button type="button" data-lx="segments">Haplotype segments (.csv)</button>` : ""}
+      <button type="button" data-lx="pedigree-png">Pedigree diagram (.png)</button>
+    </div><p class="note">The PDF report links back to each of these files.</p></div>`;
+  card.innerHTML = (S.pending && S.pending.id === id ? pendingBanner(S.pending) : "") + h;
+  card.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { const g = b.dataset.go; if (S.cy.$id(g).length) select(g); else { S.focus = g; draw(); select(g); } });
+  card.querySelectorAll("[data-lx]").forEach(b => b.onclick = () => lineExport(id, b.dataset.lx, b));
+  if (S.pending && S.pending.id === id) { const b = card.querySelector("[data-pending]"); if (b) b.onclick = () => { const k = S.pending.kind; S.pending = null; b.closest(".banner").remove(); lineExport(id, k, b); }; }
+  if (n.trio) drawIdeogram(id);
+}
+
+async function drawIdeogram(id) {
+  if (!S.paint) S.paint = await loadJSON("paint.json");
+  if (S.current !== id) return;
+  const box = $("#ideo"); if (!box || !S.paint[id]) return;
+  const { svg, legend } = ideogramSVG(id, false);
+  box.innerHTML = svg + `<div class="ancleg">${legend}</div><p class="note">Colours show which recorded ancestor each region most likely came from (hidden Markov model on markers where the ancestors differ). Hatched regions fit none of them.</p>`;
+}
+
+// standalone=true adds xmlns, a title and an in-image legend, for PNG/SVG/PDF export
+function ideogramSVG(id, standalone) {
+  const p = S.paint[id], n = S.N.get(id);
+  const cols = ["--c1", "--c2", "--c3", "--c4", "--c5", "--c6"].map(css);
+  const chr = Object.keys(S.meta.chrom_len).sort(), L = S.meta.chrom_len, maxL = Math.max(...Object.values(L));
+  const W = 360, lx = 30, rowH = 13, gap = 5, top = standalone ? 30 : 2, sx = (W - lx - 4) / maxL;
+  const legRows = standalone ? Math.ceil((p.anc.length + 1) / 2) : 0;
+  const H = top + chr.length * (rowH + gap) + 4 + legRows * 15 + (standalone ? 8 : 0);
+  const font = "IBM Plex Sans, Helvetica, Arial, sans-serif", mono = "IBM Plex Mono, Consolas, monospace";
+  let svg = `<svg ${standalone ? 'xmlns="http://www.w3.org/2000/svg" ' : ""}viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Parent-of-origin map across 20 chromosomes"><defs><pattern id="hatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2" height="4" fill="${css("--ink")}"/></pattern></defs>`;
+  if (standalone) svg += `<rect width="${W}" height="${H}" fill="#ffffff"/><text x="4" y="14" font-size="11" font-weight="600" font-family="${font}" fill="${css("--ink")}">${esc(label(n))} (${esc(n.accid || id)}): parent of origin</text><text x="4" y="25" font-size="8" font-family="${font}" fill="${css("--ink-3")}">SoySNP50K, Wm82.a2 coordinates; chromosomes Gm01-Gm20</text>`;
+  chr.forEach((c, i) => {
+    const y = top + i * (rowH + gap);
+    svg += `<text x="${lx - 5}" y="${y + rowH - 3}" text-anchor="end" font-size="9" font-family="${mono}" fill="${css("--ink-3")}">${c.slice(2)}</text>`;
+    svg += `<rect x="${lx}" y="${y}" width="${L[c] * sx}" height="${rowH}" rx="3" fill="${css("--surface-2")}"/>`;
+    const segs = p.seg.filter(s => s[0] === c);
+    segs.forEach((s, j) => {
+      const x0 = j === 0 ? 0 : (segs[j - 1][2] + s[1]) / 2, x1 = j === segs.length - 1 ? L[c] : (s[2] + segs[j + 1][1]) / 2;
+      svg += `<rect x="${lx + x0 * sx}" y="${y}" width="${Math.max((x1 - x0) * sx, 0.5)}" height="${rowH}" fill="${cols[Math.min(s[3], 5)]}"><title>${esc(label(S.N.get(p.anc[s[3]]) || {}))}: ${(s[1] / 1e6).toFixed(1)}\u2013${(s[2] / 1e6).toFixed(1)} Mb</title></rect>`;
+    });
+    for (const b of p.npa.filter(b => b[0] === c))
+      svg += `<rect x="${lx + b[1] * sx}" y="${y - 1}" width="${Math.max((b[2] - b[1]) * sx, 2)}" height="${rowH + 2}" fill="url(#hatch)" stroke="${css("--ink")}" stroke-width="0.6"><title>Non-parental block ${(b[1] / 1e6).toFixed(1)}\u2013${(b[2] / 1e6).toFixed(1)} Mb${b[3] ? "; closest donor " + esc(b[3]) : ""}</title></rect>`;
+  });
+  if (standalone) {
+    const items = [...p.anc.map((a, i) => [cols[Math.min(i, 5)], label(S.N.get(a) || { id: a })]), ["url(#hatch)", "non-parental block"]];
+    const y0 = top + chr.length * (rowH + gap) + 6;
+    items.forEach(([c, t], k) => {
+      const x = 4 + (k % 2) * 178, y = y0 + Math.floor(k / 2) * 15;
+      svg += `<rect x="${x}" y="${y}" width="10" height="10" rx="2" fill="${c}"${c.startsWith("url") ? ` stroke="${css("--ink")}" stroke-width="0.6"` : ""}/><text x="${x + 14}" y="${y + 9}" font-size="9" font-family="${font}" fill="${css("--ink-2")}">${esc(t.length > 32 ? t.slice(0, 31) + "\u2026" : t)}</text>`;
+    });
+  }
+  svg += `</svg>`;
+  const legend = p.anc.map((a, i) => `<span><i style="background:${cols[Math.min(i, 5)]}"></i>${esc(label(S.N.get(a) || { id: a }))}</span>`).join("") +
+    `<span><i style="background-image:repeating-linear-gradient(45deg,${css("--ink")} 0 2px,transparent 2px 4px)"></i>non-parental block</span>`;
+  return { svg, legend, W, H };
+}
+
+// ---------------------------------------------------------------- genotypes
+async function snps() { if (!S.snps) S.snps = await loadJSON("snps.json"); return S.snps; }
+async function genoRow(id) {
+  const n = S.N.get(id); if (!n.geno) return null;
+  const [file, row] = n.geno;
+  if (!S.geno.has(file)) S.geno.set(file, fetch("geno/" + file).then(r => { if (!r.ok) throw new Error(file); return r.text(); }).then(t => { const b = atob(t.trim()), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; }));
+  const buf = await S.geno.get(file), bp = S.meta.bytes_per_line;
+  return new Uint8Array(buf, row * bp, bp);
+}
+const gAt = (row, j) => (row[j >> 2] >> ((j & 3) * 2)) & 3;
+
+// Inside claude.ai the sandbox only allows saves through the downloads capability; on an ordinary host
+// (GitHub Pages, a lab server) a plain blob link works, so fall back to that.
+async function save(filename, data) {
+  let dl = null;
+  if (window.claude && window.claude.use) { try { dl = await window.claude.use("downloads"); } catch (e) {} }
+  if (dl) {
+    try { await dl.save({ filename, data }); toast("Saved " + filename); }
+    catch (e) { if (e && e.code !== "declined") toast("Could not save: " + (e.message || e.code)); }
+    return;
+  }
+  if (window.claude) { toast("Downloads are not available in this view."); return; }
+  const blob = data instanceof Blob ? data : new Blob([data]);
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  toast("Saved " + filename);
+}
+const csvCell = v => { const s = String(v ?? ""); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+const fileStem = () => (label(S.N.get(S.focus)) || "selection").replace(/[^A-Za-z0-9_-]+/g, "_");
+
+// ---------------------------------------------------------------- per-line exports
+// Where this explorer lives. Report links point here with #<line>-<file>, and the page then offers that file.
+// On GitHub Pages leave the meta tag empty and the page's own address is used.
+const HOME = (document.querySelector('meta[name="explorer-home"]')?.content && window.claude)
+  ? document.querySelector('meta[name="explorer-home"]').content : location.href.split("#")[0];
+const ROUTES = { markers: ["markers", "marker genotypes (.csv)"], passport: ["passport-json", "passport and test results (.json)"],
+  segments: ["segments", "haplotype segments (.csv)"], ideogram: ["ideo-png", "haplotype map (.png)"],
+  pedigree: ["pedigree-png", "pedigree diagram (.png)"], report: ["report", "full report (.pdf)"] };
+function parseRoute(h) {
+  const m = h.match(/^(.+)-(markers|passport|segments|ideogram|pedigree|report)$/);
+  return m && S.N.has(m[1]) ? { id: m[1], kind: ROUTES[m[2]][0], desc: ROUTES[m[2]][1] } : null;
+}
+function pendingBanner(p) {
+  return `<div class="banner"><p><b>File requested from a report link.</b> ${esc(label(S.N.get(p.id)))}: ${esc(p.desc)}.</p><button type="button" class="primary" data-pending>Download ${esc(p.desc)}</button></div>`;
+}
+const stemOf = id => (S.N.get(id).accid || id).replace(/[^A-Za-z0-9_-]+/g, "");
+const ensurePaint = async () => { if (!S.paint) S.paint = await loadJSON("paint.json"); };
+
+async function markersCSV(id) {
+  const sn = await snps(), row = await genoRow(id);
+  const lines = ["snp_id,chrom,pos_wm82a2,ref,alt,alt_dosage,call"];
+  for (let j = 0; j < sn.id.length; j++) {
+    const g = gAt(row, j);
+    const call = g === 3 ? "NA" : g === 0 ? sn.ref[j] + sn.ref[j] : g === 2 ? sn.alt[j] + sn.alt[j] : sn.ref[j] + sn.alt[j];
+    lines.push(`${sn.id[j]},${sn.chrom[j]},${sn.pos[j]},${sn.ref[j]},${sn.alt[j]},${g === 3 ? "NA" : g},${call}`);
+  }
+  return lines.join("\n");
+}
+async function downloadLine(id) { return lineExport(id, "markers"); }
+
+function lineRecord(id) {
+  const n = S.N.get(id);
+  return {
+    accession: n.accid || id, sample_id: id, name: n.name || "",
+    passport: { status: n.status || "", taxon: n.taxon || "", origin: n.origin || "", received: n.received || "", reproductive: n.reproductive || "",
+                intellectual_property: n.ipr ? cleanIpr(n.ipr) : "", other_names: n.other_names || [] },
+    grin_url: grinUrl(n), written_pedigree: n.pedigree || "", name_match: n.match || null, stability: n.stab || null,
+    recorded_parents: n.parents.map(e => { const p = S.N.get(e.p), i = edgeInfo(id, e); return { id: e.p, name: label(p), accession: p.genotyped ? (p.accid || e.p) : null,
+      genotyped: p.genotyped, expected_contribution: e.w, backcross_doses: e.bc || 1, evidence: i.ev, verdict: VTXT[i.v], detail: i.text,
+      marker_distance_pct: e.d ?? null, closeness_rank_pct: e.rank_pct ?? null }; }),
+    trio_test: n.trio || null, explorer_url: HOME + "#" + id, data_source: S.meta.source, generated: new Date().toISOString().slice(0, 10)
+  };
+}
+function passportCSV(id) {
+  const r = lineRecord(id), rows = [["section", "field", "value"]];
+  rows.push(["line", "accession", r.accession], ["line", "name", r.name], ["line", "grin_url", r.grin_url], ["line", "explorer_url", r.explorer_url]);
+  for (const [k, v] of Object.entries(r.passport)) rows.push(["passport", k, Array.isArray(v) ? v.join("; ") : v]);
+  rows.push(["pedigree", "written_pedigree", r.written_pedigree]);
+  if (r.name_match) rows.push(["name_match", "written_as", r.name_match.written], ["name_match", "matched_by", r.name_match.tier], ["name_match", "other_accessions", r.name_match.alternatives.join("; ")]);
+  if (r.stability) { const s = r.stability; rows.push(["stability", "level", s.level], ["stability", "heterozygous_pct", s.het], ["stability", "missing_pct", s.miss], ["stability", "same_name_accessions", s.same.map(x => `${x.id} (${x.d}% different)`).join("; ")]); }
+  r.recorded_parents.forEach((p, k) => rows.push([`parent_${k + 1}`, "name", p.name], [`parent_${k + 1}`, "accession", p.accession || "not genotyped"],
+    [`parent_${k + 1}`, "expected_contribution", p.expected_contribution], [`parent_${k + 1}`, "verdict", p.verdict], [`parent_${k + 1}`, "detail", p.detail]));
+  if (r.trio_test) { const t = r.trio_test; rows.push(["trio_test", "outcome", t.outcome], ["trio_test", "pedigree_kind", t.kind], ["trio_test", "non_parental_markers_pct", t.npa],
+    ["trio_test", "genome_in_non_parental_blocks_pct", t.foreign], ["trio_test", "non_parental_blocks", t.blocks], ["trio_test", "tested_ancestors", t.ancestors.join("; ")]); }
+  rows.push(["source", "data", r.data_source], ["source", "generated", r.generated]);
+  return rows.map(r => r.map(csvCell).join(",")).join("\n");
+}
+function segmentsCSV(id) {
+  const p = S.paint[id], rows = ["type,chrom,start_bp,end_bp,ancestor_id,ancestor_name,markers,closest_donor"];
+  for (const s of p.seg) rows.push(["ancestor", s[0], s[1], s[2], p.anc[s[3]], label(S.N.get(p.anc[s[3]]) || { id: p.anc[s[3]] }), s[4], ""].map(csvCell).join(","));
+  for (const b of p.npa) rows.push(["non_parental", b[0], b[1], b[2], "", "", "", b[3]].map(csvCell).join(","));
+  return rows.join("\n");
+}
+async function ideogramCanvas(id, scale = 3) {
+  await ensurePaint();
+  EXPORT = LIGHT; let out; try { out = ideogramSVG(id, true); } finally { EXPORT = null; }
+  const img = new Image(); img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(out.svg);
+  await img.decode();
+  const cv = document.createElement("canvas"); cv.width = out.W * scale; cv.height = out.H * scale;
+  const ctx = cv.getContext("2d"); ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, cv.width, cv.height); ctx.drawImage(img, 0, 0, cv.width, cv.height);
+  return { cv, W: out.W, H: out.H };
+}
+const canvasBlob = cv => new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error("image encoding failed")), "image/png"));
+function dataUrlBlob(u) { const b = atob(u.split(",")[1]), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return new Blob([a], { type: "image/png" }); }
+function pedigreePNG(id, depth = 3) {
+  const div = document.createElement("div"); div.style.cssText = "position:fixed;left:-10000px;top:0;width:1100px;height:800px";
+  document.body.appendChild(div); EXPORT = LIGHT;
+  try {
+    const cy = cytoscape({ container: div, elements: buildElements(walk(id, depth, "up"), id), style: cyStyle(),
+      layout: { name: "dagre", rankDir: "TB", nodeSep: 18, rankSep: 46, edgeSep: 8, animate: false } });
+    const uri = cy.png({ full: true, scale: 2.5, bg: "#ffffff", maxWidth: 2600, maxHeight: 2600 });
+    const bb = cy.elements().boundingBox(); cy.destroy();
+    return { uri, w: bb.w, h: bb.h };
+  } finally { EXPORT = null; div.remove(); }
+}
+async function jsPDFLib() {
+  if (!window.jspdf) await new Promise((res, rej) => { const s = document.createElement("script"); s.src = "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";
+    s.onload = res; s.onerror = () => rej(new Error("could not load the PDF library")); document.head.appendChild(s); });
+  return window.jspdf.jsPDF;
+}
+const pdfText = s => String(s ?? "").replace(/[\u2013\u2014]/g, "-").replace(/[\u201c\u201d]/g, '"').replace(/[\u2018\u2019]/g, "'").replace(/\u2248/g, "~").replace(/\u2264/g, "<=").replace(/\u2265/g, ">=").replace(/\u00d7/g, "x").replace(/\u2026/g, "...").replace(/\u2192/g, "->").replace(/[^\x20-\xFF\n]/g, "?");
+
+async function buildReport(id) {
+  const JsPDF = await jsPDFLib(); await ensurePaint();
+  const n = S.N.get(id), r = lineRecord(id);
+  const doc = new JsPDF({ unit: "pt", format: "letter" }), PW = 612, PH = 792, M = 50, CW = PW - 2 * M;
+  const INK = [22, 25, 15], INK2 = [76, 82, 68], INK3 = [123, 130, 112], ACC = [47, 107, 58], LINK = [31, 95, 174];
+  const VRGB = { ok: [47, 143, 91], warn: [201, 138, 0], bad: [200, 65, 46], none: [123, 130, 112] };
+  let y = M;
+  const need = h => { if (y + h > PH - M) { doc.addPage(); y = M; } };
+  const setF = (size, style = "normal", color = INK, font = "helvetica") => { doc.setFont(font, style); doc.setFontSize(size); doc.setTextColor(...color); };
+  const para = (t, size = 9.5, color = INK2, font = "helvetica", indent = 0) => { setF(size, "normal", color, font);
+    for (const l of doc.splitTextToSize(pdfText(t), CW - indent)) { need(size * 1.4); doc.text(l, M + indent, y + size); y += size * 1.4; } };
+  const h2 = (t, keep = 0) => { need(34 + keep); y += 10; setF(9, "bold", ACC); doc.text(pdfText(t).toUpperCase(), M, y + 9, { charSpace: 0.6 }); doc.setDrawColor(217, 221, 210); doc.setLineWidth(0.6); doc.line(M, y + 14, PW - M, y + 14); y += 22; };
+  const kv = rows => { for (const [k, v] of rows) { if (v == null || v === "") continue; setF(9.5);
+    const lines = doc.splitTextToSize(pdfText(v), CW - 140); need(lines.length * 13 + 2);
+    setF(9.5, "normal", INK3); doc.text(pdfText(k), M, y + 9.5); setF(9.5, "normal", INK); lines.forEach((l, i) => doc.text(l, M + 140, y + 9.5 + i * 13)); y += lines.length * 13 + 3; } };
+  const link = (t, url, note) => { need(15); setF(9.5, "normal", LINK); doc.textWithLink(pdfText(t), M + 12, y + 9.5, { url });
+    const w = doc.getTextWidth(pdfText(t)); doc.setDrawColor(...LINK); doc.setLineWidth(0.4); doc.line(M + 12, y + 11, M + 12 + w, y + 11);
+    if (note) { setF(8.5, "normal", INK3); doc.text(pdfText(note), M + 18 + w, y + 9.5); } y += 15; };
+
+  // title block
+  setF(20, "bold"); doc.text(pdfText(label(n)), M, y + 18); y += 26;
+  para([n.accid || id, n.status, n.origin].filter(Boolean).join("  |  "), 10.5, INK2);
+  para(`Line report from the SoySNP50K Pedigree Explorer, generated ${r.generated}. Public data only: ${S.meta.source}.`, 8.5, INK3); y += 4;
+
+  h2("Data for this line");
+  link("Open this line in the Pedigree Explorer", HOME + "#" + id);
+  link("GRIN-Global accession record", grinUrl(n));
+  link("Marker genotypes", HOME + "#" + id + "-markers", `CSV, ${S.meta.n_snps.toLocaleString()} SNPs`);
+  link("Passport and test results", HOME + "#" + id + "-passport", "JSON");
+  if (n.trio) { link("Haplotype segments", HOME + "#" + id + "-segments", "CSV"); link("Haplotype map image", HOME + "#" + id + "-ideogram", "PNG"); }
+  link("Pedigree diagram", HOME + "#" + id + "-pedigree", "PNG");
+  para("Data links open the explorer at this line and offer the file for download.", 8.5, INK3);
+
+  h2("Passport (GRIN-Global)");
+  kv([["Accession", n.accid || id], ["Name", n.name], ["Status", n.status], ["Taxon", n.taxon], ["Origin", n.origin], ["Received", n.received],
+      ["Reproduction", n.reproductive], ["Intellectual property", n.ipr ? cleanIpr(n.ipr) : ""], ["Other names", (n.other_names || []).join(", ")]]);
+  if (n.pedigree) { h2("Written pedigree"); para(n.pedigree, 9, INK, "courier"); }
+  if (n.match) { h2("Name match"); para(`Written as "${n.match.written}", matched to this accession by ${n.match.tier}.` + (n.match.alternatives.length ? ` Other accessions carry the same name: ${n.match.alternatives.join(", ")}.` : "") + (matchFlag(n) ? " Treat this match as uncertain." : ""), 9.5, INK); }
+  if (n.stab) { const s = n.stab; h2("Line stability");
+    kv([["Assessment", s.level], ["Heterozygous calls", s.het + "%"], ["Missing calls", s.miss + "%"], ["Same-name accessions", s.same.map(x => `${x.id} (${x.d}% of markers differ)`).join("; ")]]); }
+  if (n.parents.length) { h2("Recorded parents");
+    for (const e of n.parents) { const p = S.N.get(e.p), i = edgeInfo(id, e); need(30);
+      doc.setFillColor(...VRGB[i.v]); doc.circle(M + 4, y + 6.5, 3.2, "F");
+      setF(10, "bold"); doc.text(pdfText(label(p)), M + 13, y + 10); const w = doc.getTextWidth(pdfText(label(p)));
+      setF(9, "normal", VRGB[i.v]); doc.text(pdfText(VTXT[i.v]), M + 20 + w, y + 10);
+      setF(9, "normal", INK3); doc.text(pdfText(`${p.genotyped ? (p.accid || e.p) : "not genotyped"}  |  ${Math.round(e.w * 100)}% expected contribution${e.bc > 1 ? `, recurrent (${e.bc} doses)` : ""}`), M + 13, y + 22); y += 26;
+      para(i.text, 9, INK2, "helvetica", 13); y += 3; } }
+  if (n.trio) { const t = n.trio; h2("Trio test");
+    kv([["Outcome", `${t.outcome} (${t.kind} pedigree)`], ["Non-parental markers", t.npa + "%"], ["Genome in non-parental blocks", `${t.foreign}% (${t.blocks} blocks)`],
+        ["Share from first parent", t.p1 != null ? Math.round(t.p1 * 100) + "%" : ""], ["Ancestors tested", t.ancestors.map(a => label(S.N.get(a) || { id: a })).join(", ")]]);
+    const { cv, W, H } = await ideogramCanvas(id, 3); const w = Math.min(CW, 380), h = w * H / W;
+    h2("Haplotype map", h + 10); doc.addImage(cv.toDataURL("image/png"), "PNG", M, y, w, h, "ideogram", "FAST"); y += h + 4;
+    para("Each chromosome is coloured by the recorded ancestor it most likely came from (hidden Markov model on markers where the ancestors differ). Hatched regions match none of the recorded ancestors.", 8.5, INK3); }
+  const ped = pedigreePNG(id, 3);
+  { let w = CW, h = w * ped.h / ped.w; if (h > 470) { h = 470; w = h * ped.w / ped.h; }
+    h2("Pedigree, three generations", h + 10); doc.addImage(ped.uri, "PNG", M + (CW - w) / 2, y, w, h, "pedigree", "FAST"); y += h + 6; }
+  para("Edge colour: green supported, amber partly supported, red contradicted, grey dotted not testable. Thick edges come from a full trio test; thin edges from a marker screen. Dashed outlines are lines without genotypes.", 8.5, INK3);
+  h2("Methods");
+  para("Trio test: at markers where all recorded ancestors carry the same allele, a different allele in the line is non-parental; runs of three or more form blocks. Outcomes: consistent (no blocks), minor (blocks cover 5% of the genome or less), substantial (5-25%), incompatible (over 25%, or a biparental line with under 15% of informative markers from one parent). Marker screen: where not every ancestor is genotyped, a parent expected to contribute 25% or more is supported if it ranks among the closest 1% of all 20,087 accessions to the line, partly supported at 1-10%, contradicted beyond 10%. Stability: stable below 2% heterozygous calls and 2% divergence between same-name accessions; variable below 5% and 10%.", 8.5, INK2);
+  const pages = doc.getNumberOfPages();
+  for (let k = 1; k <= pages; k++) { doc.setPage(k); setF(8, "normal", INK3); doc.text(pdfText(`${label(n)} (${n.accid || id})`), M, PH - 24); doc.text(`Page ${k} of ${pages}`, PW - M, PH - 24, { align: "right" }); }
+  return doc.output("blob");
+}
+
+async function lineExport(id, kind, btn) {
+  const stem = stemOf(id); if (btn) btn.disabled = true;
+  try {
+    if (kind === "markers") await save(`${stem}_SoySNP50K.csv`, await markersCSV(id));
+    else if (kind === "passport-json") await save(`${stem}_passport.json`, JSON.stringify(lineRecord(id), null, 2));
+    else if (kind === "passport-csv") await save(`${stem}_passport.csv`, passportCSV(id));
+    else if (kind === "segments") { await ensurePaint(); await save(`${stem}_haplotype_segments.csv`, segmentsCSV(id)); }
+    else if (kind === "ideo-svg") { await ensurePaint(); EXPORT = LIGHT; let s; try { s = ideogramSVG(id, true).svg; } finally { EXPORT = null; } await save(`${stem}_haplotype_map.svg`, s); }
+    else if (kind === "ideo-png") await save(`${stem}_haplotype_map.png`, await canvasBlob((await ideogramCanvas(id, 4)).cv));
+    else if (kind === "pedigree-png") await save(`${stem}_pedigree.png`, dataUrlBlob(pedigreePNG(id, 3).uri));
+    else if (kind === "report") { toast("Building the report\u2026"); await save(`${stem}_report.pdf`, await buildReport(id)); }
+  } catch (e) { toast("Export failed: " + e.message); }
+  finally { if (btn) btn.disabled = false; }
+}
+
+// ---------------------------------------------------------------- relationships
+function coanFactory() {
+  const memo = new Map();
+  const self = x => { const n = S.N.get(x); if (n.kind === "cross" && n.parents.length >= 2) return 0.5 * (1 + f(n.parents[0].p, n.parents[1].p)); return 1; };
+  function f(x, y) {
+    if (x === y) return self(x);
+    const k = x < y ? x + "\u0001" + y : y + "\u0001" + x;
+    if (memo.has(k)) return memo.get(k);
+    let a = x, b = y; if (S.gen.get(a) < S.gen.get(b)) { a = y; b = x; }
+    const ps = S.N.get(a).parents; let v = 0;
+    for (const e of ps) v += e.w * f(e.p, b);
+    memo.set(k, v); return v;
+  }
+  return f;
+}
+function founderContrib(id, memo) {
+  if (memo.has(id)) return memo.get(id);
+  const n = S.N.get(id), out = new Map();
+  if (!n.parents.length) out.set(id, 1);
+  for (const e of n.parents) for (const [k, v] of founderContrib(e.p, memo)) out.set(k, (out.get(k) || 0) + e.w * v);
+  memo.set(id, out); return out;
+}
+
+function renderStats() {
+  if (!S.cy) return;
+  const ids = selection(), ns = ids.map(i => S.N.get(i));
+  const geno = ns.filter(n => n.genotyped).length, trio = ns.filter(n => n.trio).length;
+  let ok = 0, warn = 0, bad = 0, none = 0;
+  for (const id of ids) for (const e of S.N.get(id).parents) { const v = edgeInfo(id, e).v; if (v === "ok") ok++; else if (v === "warn") warn++; else if (v === "bad") bad++; else none++; }
+  const unst = ns.filter(n => n.stab && n.stab.level !== "stable").length;
+  $("#stats").innerHTML = [[ids.length, "lines in selection"], [geno, "genotyped"], [trio, "with full trio test"],
+    [ok, "parent links supported"], [warn + bad, "links partly supported or contradicted"], [none, "links not testable"], [unst, "variable or unstable lines"]]
+    .map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join("");
+}
+
+$("#compute").onclick = computeMatrices;
+async function computeMatrices() {
+  const ids = selection();
+  if (ids.length > 400) { toast("Select 400 lines or fewer for relationship matrices."); return; }
+  $("#compute").disabled = true; $("#matout").innerHTML = `<p class="empty">Computing\u2026</p>`;
+  try {
+    ids.sort((a, b) => (S.gen.get(a) - S.gen.get(b)) || label(S.N.get(a)).localeCompare(label(S.N.get(b))));
+    const n = ids.length, f = coanFactory(), A = new Float64Array(n * n);
+    for (let i = 0; i < n; i++) for (let j = i; j < n; j++) A[i * n + j] = A[j * n + i] = 2 * f(ids[i], ids[j]);
+    const sn = await snps(), thin = sn.thin, p = sn.thin_p, m = thin.length;
+    const gids = ids.filter(i => S.N.get(i).genotyped), gi = gids.map(i => ids.indexOf(i));
+    const rows = await Promise.all(gids.map(genoRow));
+    let denom = 0; for (let k = 0; k < m; k++) denom += 2 * p[k] * (1 - p[k]);
+    const Z = rows.map(r => { const z = new Float32Array(m); for (let k = 0; k < m; k++) { const g = gAt(r, thin[k]); z[k] = (g === 3 ? 2 * p[k] : g) - 2 * p[k]; } return z; });
+    const G = new Float64Array(n * n).fill(NaN);
+    for (let a = 0; a < Z.length; a++) for (let b = a; b < Z.length; b++) { let s = 0; const za = Z[a], zb = Z[b]; for (let k = 0; k < m; k++) s += za[k] * zb[k]; G[gi[a] * n + gi[b]] = G[gi[b] * n + gi[a]] = s / denom; }
+    S.A = A; S.G = G; S.matIds = ids;
+    renderMatrices();
+  } catch (e) { $("#matout").innerHTML = `<p class="empty">Could not compute: ${esc(e.message)}</p>`; }
+  $("#compute").disabled = false;
+}
+
+function heat(canvas, M, n, lo, hi) {
+  const ctx = canvas.getContext("2d"); canvas.width = n; canvas.height = n;
+  const c0 = hexRgb(css("--heat0")), c1 = hexRgb(css("--heat1")), na = hexRgb(css("--surface-2"));
+  const img = ctx.createImageData(n, n);
+  for (let i = 0; i < n * n; i++) {
+    const v = M[i]; let c;
+    if (Number.isNaN(v)) c = na; else { const t = Math.max(0, Math.min(1, (v - lo) / (hi - lo))); c = c0.map((x, k) => Math.round(x + (c1[k] - x) * t)); }
+    img.data.set([c[0], c[1], c[2], 255], i * 4);
+  }
+  ctx.putImageData(img, 0, 0);
+}
+function hexRgb(h) { h = h.replace("#", ""); if (h.length === 3) h = h.split("").map(x => x + x).join(""); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); }
+
+function pairs() {
+  const ids = S.matIds, n = ids.length, out = [];
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+    const g = S.G[i * n + j]; if (Number.isNaN(g)) continue;
+    out.push({ a: ids[i], b: ids[j], A: S.A[i * n + j], G: g, d: g - S.A[i * n + j] });
+  }
+  return out;
+}
+
+function renderMatrices() {
+  const ids = S.matIds, n = ids.length, P = pairs();
+  const memo = new Map(), fc = new Map(), gl = ids.filter(i => S.N.get(i).genotyped || S.N.get(i).kind === "named");
+  for (const id of gl) for (const [k, v] of founderContrib(id, memo)) fc.set(k, (fc.get(k) || 0) + v / gl.length);
+  const fe = 1 / [...fc.values()].reduce((s, v) => s + v * v, 0);
+  const top = [...fc.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
+  const worst = [...P].sort((x, y) => Math.abs(y.d) - Math.abs(x.d)).slice(0, 12);
+  const meanOff = (M) => { let s = 0, c = 0; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const v = M[i * n + j]; if (!Number.isNaN(v)) { s += v; c++; } } return c ? s / c : NaN; };
+  let r = NaN; if (P.length > 2) { const ma = P.reduce((s, x) => s + x.A, 0) / P.length, mg = P.reduce((s, x) => s + x.G, 0) / P.length; let sab = 0, saa = 0, sgg = 0; for (const x of P) { sab += (x.A - ma) * (x.G - mg); saa += (x.A - ma) ** 2; sgg += (x.G - mg) ** 2; } r = sab / Math.sqrt(saa * sgg); }
+  $("#matout").innerHTML = `
+  <div class="stats">
+    <div class="stat"><b>${meanOff(S.A).toFixed(2)}</b><span>mean pedigree relationship (A)</span></div>
+    <div class="stat"><b>${Number.isNaN(meanOff(S.G)) ? "\u2013" : meanOff(S.G).toFixed(2)}</b><span>mean marker relationship (G)</span></div>
+    <div class="stat"><b>${Number.isNaN(r) ? "\u2013" : r.toFixed(2)}</b><span>correlation of A and G, ${P.length} genotyped pairs</span></div>
+    <div class="stat"><b>${fe.toFixed(1)}</b><span>effective number of founders</span></div>
+  </div>
+  <div class="mats">
+    <div class="mat"><h3>Pedigree relationship A</h3><canvas id="cA" aria-label="Pedigree relationship heatmap"></canvas><div class="scale">0<i></i>2</div></div>
+    <div class="mat"><h3>Marker relationship G</h3><canvas id="cG" aria-label="Marker relationship heatmap"></canvas><div class="scale">0<i></i>2</div><p class="note">Grey rows: lines without genotypes.</p></div>
+    <div class="mat"><h3>A against G, each pair</h3><canvas id="cS" aria-label="Scatter of A against G"></canvas><p class="note">Points far below the diagonal are pairs the pedigree calls related but markers do not; points far above share more than the pedigree records (related founders, or an unrecorded parent).</p></div>
+  </div>
+  <div class="mat"><h3>Hover a heatmap cell</h3><p class="note" id="cellinfo">Lines are ordered oldest generation first.</p></div>
+  <div class="mats">
+    <div class="mat"><h3>Largest disagreements between pedigree and markers</h3><div class="tablewrap"><table><thead><tr><th>Line</th><th>Line</th><th class="num">A</th><th class="num">G</th><th class="num">G \u2212 A</th></tr></thead><tbody>
+      ${worst.map(x => `<tr><td>${esc(label(S.N.get(x.a)))}</td><td>${esc(label(S.N.get(x.b)))}</td><td class="num">${x.A.toFixed(2)}</td><td class="num">${x.G.toFixed(2)}</td><td class="num">${(x.d >= 0 ? "+" : "") + x.d.toFixed(2)}</td></tr>`).join("") || `<tr><td colspan="5" class="empty">Needs two or more genotyped lines.</td></tr>`}
+    </tbody></table></div></div>
+    <div class="mat"><h3>Founder contributions (expected from pedigree)</h3><div class="bars">${top.map(([k, v]) => `<div class="bar"><span title="${esc(label(S.N.get(k)))}">${esc(label(S.N.get(k)))}</span><div><i style="width:${(v / top[0][1] * 100).toFixed(1)}%"></i></div><span class="num">${(v * 100).toFixed(1)}%</span></div>`).join("")}</div><p class="note">Averaged over the selected lines; a founder here is the earliest recorded ancestor in the graph.</p></div>
+  </div>`;
+  heat($("#cA"), S.A, n, 0, 2); heat($("#cG"), S.G, n, 0, 2);
+  scatter($("#cS"), P);
+  const hover = (cv, ev) => {
+    const r = cv.getBoundingClientRect(), i = Math.floor((ev.clientY - r.top) / r.height * n), j = Math.floor((ev.clientX - r.left) / r.width * n);
+    if (i < 0 || j < 0 || i >= n || j >= n) return;
+    const g = S.G[i * n + j];
+    $("#cellinfo").textContent = `${label(S.N.get(ids[i]))} \u00d7 ${label(S.N.get(ids[j]))}: A = ${S.A[i * n + j].toFixed(2)}, G = ${Number.isNaN(g) ? "not genotyped" : g.toFixed(2)}`;
+  };
+  $("#cA").onmousemove = ev => hover($("#cA"), ev); $("#cG").onmousemove = ev => hover($("#cG"), ev);
+}
+
+function scatter(cv, P) {
+  const W = 600, H = 600, pad = 46, dpr = 1; cv.width = W; cv.height = H;
+  const ctx = cv.getContext("2d"); ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = css("--surface"); ctx.fillRect(0, 0, W, H);
+  const lo = Math.min(-0.25, ...P.map(p => p.G)), hi = Math.max(2.2, ...P.map(p => p.G), ...P.map(p => p.A));
+  const X = v => pad + (v - lo) / (hi - lo) * (W - pad - 14), Y = v => H - pad - (v - lo) / (hi - lo) * (H - pad - 14);
+  ctx.strokeStyle = css("--line"); ctx.lineWidth = 1; ctx.font = "20px IBM Plex Mono, monospace"; ctx.fillStyle = css("--ink-3");
+  for (let t = 0; t <= hi; t += 0.5) { ctx.beginPath(); ctx.moveTo(X(t), Y(lo)); ctx.lineTo(X(t), Y(hi)); ctx.moveTo(X(lo), Y(t)); ctx.lineTo(X(hi), Y(t)); ctx.stroke(); ctx.fillText(t.toFixed(1), X(t) - 14, H - pad + 24); ctx.fillText(t.toFixed(1), 2, Y(t) + 6); }
+  ctx.strokeStyle = css("--ink-3"); ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.moveTo(X(lo), Y(lo)); ctx.lineTo(X(hi), Y(hi)); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = css("--ink-2"); ctx.fillText("A (pedigree)", W / 2 - 60, H - 6);
+  ctx.save(); ctx.translate(18, H / 2 + 50); ctx.rotate(-Math.PI / 2); ctx.restore();
+  ctx.fillText("G", 6, 20);
+  for (const p of P) { ctx.beginPath(); ctx.arc(X(p.A), Y(p.G), 4.5, 0, 6.3); ctx.fillStyle = css(Math.abs(p.d) > 0.75 ? "--c2" : "--c1"); ctx.globalAlpha = 0.75; ctx.fill(); }
+  ctx.globalAlpha = 1;
+}
+
+// ---------------------------------------------------------------- exports
+document.querySelectorAll("[data-exp]").forEach(b => b.onclick = () => exportSel(b.dataset.exp));
+async function exportSel(kind) {
+  const ids = selection(), stem = fileStem();
+  if (kind === "ped") {
+    const lines = ["id,name,accession,genotyped,stability,heterozygosity_pct,trio_outcome,foreign_genome_pct,parent_id,parent_name,expected_contribution,backcross_doses,evidence,verdict,detail"];
+    for (const id of ids) {
+      const n = S.N.get(id), base = [id, n.name, n.accid || "", n.genotyped, n.stab ? n.stab.level : "", n.stab ? n.stab.het : "", n.trio ? n.trio.outcome : "", n.trio ? n.trio.foreign : ""];
+      if (!n.parents.length) lines.push([...base, "", "", "", "", "", "", ""].map(csvCell).join(","));
+      for (const e of n.parents) { const i = edgeInfo(id, e); lines.push([...base, e.p, label(S.N.get(e.p)), e.w, e.bc || 1, i.ev, VTXT[i.v], i.text].map(csvCell).join(",")); }
+    }
+    return save(`${stem}_pedigree.csv`, lines.join("\n"));
+  }
+  if (kind === "geno") {
+    const gids = ids.filter(i => S.N.get(i).genotyped);
+    if (!gids.length) return toast("No genotyped lines in the selection.");
+    toast(`Preparing ${gids.length} lines \u00d7 ${S.meta.n_snps.toLocaleString()} SNPs\u2026`);
+    const sn = await snps(), rows = await Promise.all(gids.map(genoRow));
+    const head = ["snp_id", "chrom", "pos_wm82a2", "ref", "alt", ...gids.map(i => S.N.get(i).accid || i)].map(csvCell).join(",");
+    const out = [head];
+    for (let j = 0; j < sn.id.length; j++) { let s = `${sn.id[j]},${sn.chrom[j]},${sn.pos[j]},${sn.ref[j]},${sn.alt[j]}`; for (const r of rows) { const g = gAt(r, j); s += "," + (g === 3 ? "NA" : g); } out.push(s); }
+    return save(`${stem}_SoySNP50K_alt_dosage.csv`, new Blob([out.join("\n")], { type: "text/csv" }));
+  }
+  if (!S.A) { toast("Compute relationships first."); return; }
+  const ids2 = S.matIds, n = ids2.length, names = ids2.map(i => label(S.N.get(i)));
+  if (kind === "A" || kind === "G") {
+    const M = kind === "A" ? S.A : S.G, lines = [["", ...names].map(csvCell).join(",")];
+    for (let i = 0; i < n; i++) lines.push([names[i], ...Array.from({ length: n }, (_, j) => Number.isNaN(M[i * n + j]) ? "NA" : M[i * n + j].toFixed(4))].map(csvCell).join(","));
+    return save(`${stem}_${kind}_matrix.csv`, lines.join("\n"));
+  }
+  if (kind === "pairs") {
+    const lines = ["line_1,line_2,A_pedigree,G_markers,G_minus_A"];
+    for (const p of pairs()) lines.push([label(S.N.get(p.a)), label(S.N.get(p.b)), p.A.toFixed(4), p.G.toFixed(4), p.d.toFixed(4)].map(csvCell).join(","));
+    return save(`${stem}_A_vs_G_pairs.csv`, lines.join("\n"));
+  }
+}
+
+// restyle on theme change
+const mq = matchMedia("(prefers-color-scheme: dark)");
+const restyle = () => { if (S.cy) { draw(); if (S.current) select(S.current); } };
+mq.addEventListener ? mq.addEventListener("change", restyle) : mq.addListener(restyle);
+new MutationObserver(restyle).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+window.addEventListener("hashchange", () => { const h = decodeURIComponent(location.hash.slice(1)), route = parseRoute(h);
+  if (route) { S.pending = route; S.focus = route.id; $("#q").value = label(S.N.get(route.id)); draw(); select(route.id); return; }
+  if (h && S.N.has(h) && h !== S.focus) { S.focus = h; $("#q").value = label(S.N.get(h)); draw(); select(h); } });
+
+init().catch(e => { $("#status").textContent = "Could not load the pedigree data: " + e.message; });
+</script>

@@ -1,0 +1,61 @@
+# SoySNP50K Pedigree Explorer
+
+An interactive browser for the written pedigrees of publicly genotyped USDA soybean accessions, checked against their SoySNP50K marker data.
+
+**Live site:** https://jhgille2.github.io/soybase_grin_pedigree_explorer/
+
+## What it shows
+
+- **Pedigree graph.** 3,364 lines linked by the pedigrees recorded in GRIN-Global, 2,161 of them genotyped. Search for a line by name or PI number, then walk back through its ancestors, forward through its descendants, or both.
+- **Parent links (edge colour).** How well the markers support each recorded parent: supported, partly supported, contradicted, or not testable.
+  - Thick edges come from a full trio test, where every recorded ancestor is genotyped.
+  - Thin edges come from a marker screen: the recorded parent should rank among the accessions closest to the line.
+- **Line stability (node outline).** Heterozygosity, and how far accessions sharing a name disagree with each other.
+- **Line card.** GRIN passport fields, the written pedigree, how the pedigree name was matched to an accession, each recorded parent with its verdict, and the trio-test result. For the 941 fully tested lines it adds a chromosome map coloured by parent of origin, with non-parental blocks marked.
+- **Exports for one line.** A full PDF report, passport and test results (JSON or CSV), marker genotypes (CSV), the haplotype map (PNG or SVG), haplotype segments (CSV) and a pedigree diagram (PNG). Links in the PDF report open this site at the line and offer the matching file.
+- **Selection workbench.** Select part of the graph to get:
+  - pedigree (A) and marker (G, VanRaden) relationship matrices;
+  - a comparison of the two, listing the pairs that disagree most;
+  - founder contributions and the effective number of founders;
+  - CSV exports of the pedigree table, genotypes, matrices and pairwise comparisons.
+
+## Methods in brief
+
+- **Trio test.** At markers where all recorded ancestors carry the same allele, a different allele in the line is non-parental. Runs of three or more such markers form blocks.
+  - consistent: no blocks
+  - minor: blocks cover 5% of the genome or less
+  - substantial: 5–25%
+  - incompatible: more than 25%, or a biparental line with under 15% of informative markers from one parent
+- **Marker screen.** Applies where not every ancestor is genotyped, and only to parents expected to contribute 25% or more.
+  - supported: the parent ranks among the closest 1% of all 20,087 accessions to the line
+  - partly supported: 1–10%
+  - contradicted: beyond 10%
+
+  The cut-offs come from the trio results, where 96–97% of parents in consistent trios rank in the closest 1%.
+- **Stability.**
+  - stable: under 2% heterozygous calls and under 2% divergence between accessions sharing a name
+  - variable: under 5% and 10%
+  - unstable: above those
+- **Relationship matrices.** A assumes inbred lines and unrelated founders, and weights backcross parents by their recurrent doses. G is VanRaden's matrix on 8,216 thinned SNPs, using allele frequencies from the whole panel.
+
+## Data sources
+
+- SoySNP50K genotypes: Song Q, Hyten DL, Jia G, et al. (2015) Fingerprinting soybean germplasm and its utility in genomic research. *G3* 5:1999–2006. Wm82.a2 coordinates, distributed through [SoyBase](https://www.soybase.org/).
+- Passport data and pedigree text: [USDA GRIN-Global](https://npgsweb.ars-grin.gov/gringlobal/).
+
+Please cite both sources when you use the explorer or its exports.
+
+## Repository layout
+
+| Path | Contents |
+| --- | --- |
+| `index.html` | the page; Cytoscape.js, dagre and jsPDF load from public CDNs |
+| `graph.json` | pedigree nodes and edges, passport fields, trio tests, marker screens, stability |
+| `paint.json` | parent-of-origin segments for the fully tested trios |
+| `snps.json` | SNP map and the thinned SNP set used for G |
+| `geno/` | 2-bit packed genotypes, base64 text, 150 lines per file |
+| `build/` | scripts that produced the data files |
+
+The site is static, with no server code. `build/36_build_explorer_data.py` regenerates the data files. It expects the trio-survey working directory: the SoySNP50K matrix converted to NumPy, the pairwise distance matrix, the GRIN scrape and the trio-test results. `04_build_trios.py` and `pedigree.py` supply the pedigree parser and name resolver it uses.
+
+Report links take the form `#<accession>-<file>`, where `<file>` is `markers`, `passport`, `segments`, `ideogram`, `pedigree` or `report`.
