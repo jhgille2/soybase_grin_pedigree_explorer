@@ -10,7 +10,7 @@
   --accent: #2f6b3a; --accent-soft: #dcebd9; --focus: #1f5fae;
   --ok: #2f8f5b; --warn: #c98a00; --bad: #c8412e; --none: #a3a89a;
   --c1: #2a78d6; --c2: #eb6834; --c3: #1baf7a; --c4: #eda100; --c5: #6250d6; --c6: #9a9994;
-  --heat0: #f1f5fb; --heat1: #1f4f8f;
+  --heat0: #f1f5fb; --heat1: #1f4f8f; --other: #cfcdc4; --amb: #e6e3da;
   --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-head: "IBM Plex Sans Condensed", "IBM Plex Sans", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
@@ -20,13 +20,13 @@
   --accent: #8cc792; --accent-soft: #24362a; --focus: #7fb0f0;
   --ok: #4fbf7f; --warn: #e6a92a; --bad: #ef6a55; --none: #5d6354;
   --c1: #5b9be6; --c2: #f08a5d; --c3: #3fc893; --c4: #f2b632; --c5: #8a7cf0; --c6: #9a9994;
-  --heat0: #1d2430; --heat1: #8fbaf2; color-scheme: dark } }
+  --heat0: #1d2430; --heat1: #8fbaf2; --other: #575b50; --amb: #34382e; color-scheme: dark } }
 :root[data-theme="dark"] {
   --bg: #12140f; --surface: #1b1e17; --surface-2: #23271e; --line: #343a2d; --ink: #eef0e8; --ink-2: #b9bfae; --ink-3: #868d7b;
   --accent: #8cc792; --accent-soft: #24362a; --focus: #7fb0f0;
   --ok: #4fbf7f; --warn: #e6a92a; --bad: #ef6a55; --none: #5d6354;
   --c1: #5b9be6; --c2: #f08a5d; --c3: #3fc893; --c4: #f2b632; --c5: #8a7cf0; --c6: #9a9994;
-  --heat0: #1d2430; --heat1: #8fbaf2; color-scheme: dark }
+  --heat0: #1d2430; --heat1: #8fbaf2; --other: #575b50; --amb: #34382e; color-scheme: dark }
 * { box-sizing: border-box }
 body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 14px; line-height: 1.45 }
 .wrap { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 18px 40px; max-width: 1500px; margin: 0 auto; display: grid; gap: 16px }
@@ -173,6 +173,23 @@ td.num, th.num { text-align: right }
     <aside class="card" id="card" aria-live="polite"><p class="empty">Select a line in the graph to see its passport, tests and haplotype map.</p></aside>
   </div>
 
+  <section class="bench" id="lineage" aria-label="Lineage haplotypes">
+    <div class="benchhead">
+      <div style="display:grid;gap:4px"><h2>Lineage haplotypes</h2><p class="status" id="linsrc">Choose a genotyped line to trace its chromosomes back through its genotyped ancestors.</p></div>
+      <div class="exports" style="align-items:center">
+        <label class="status" for="lindepth">Generations</label>
+        <select id="lindepth"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select>
+        <button type="button" class="primary" id="linrun">Trace</button>
+        <button type="button" id="linsvg">Save image (.svg)</button>
+        <button type="button" id="linpng">Save image (.png)</button>
+      </div>
+    </div>
+    <details id="linanc"><summary class="status" id="linancsum">Ancestors</summary><div class="tablewrap"><table><thead><tr><th>Use</th><th>Highlight</th><th>Line</th><th>Accession</th><th class="num">Generations back</th></tr></thead><tbody id="linancbody"></tbody></table></div><p class="note">Highlighted ancestors keep their colour in every later generation; all other sources turn grey. Highlight an intermediate line (e.g. a recurrent parent) to follow what passed through it.</p></details>
+    <div id="linview" class="tablewrap"><p class="empty">No lineage traced yet.</p></div>
+    <p class="note" id="linlocus"></p>
+    <p class="note">Each generation is painted against its own nearest genotyped parents with a hidden Markov model (forward-backward), and the labels are carried down the pedigree, following the chained tracing of PATRIOT (Shook et al. 2021, Front. Plant Sci. 12:676269). Light hatching marks stretches where the parents are identical by state, so the source cannot be told apart; dark hatching marks material matching no genotyped parent (expected where a parent was not genotyped). Ticks above a row are crossovers in that generation (switches between parental runs of at least 15 markers and 1 Mb; shorter flips stay visible in the painting but are not counted). Click a chromosome to zoom in; in the zoomed view, click a position to trace that locus.</p>
+  </section>
+
   <section class="bench" id="bench" aria-label="Selection workbench">
     <div class="benchhead">
       <div style="display:grid;gap:4px"><h2>Selection workbench</h2><p class="status" id="benchsrc">Uses the lines selected in the graph, or every line shown when nothing is selected.</p></div>
@@ -203,7 +220,7 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 // exports always use the light palette so images and PDFs print well whatever the viewer's theme
 const LIGHT = { "--bg": "#ffffff", "--surface": "#ffffff", "--surface-2": "#eef0ea", "--line": "#d9ddd2", "--ink": "#16190f", "--ink-2": "#4c5244",
   "--ink-3": "#7b8270", "--accent": "#2f6b3a", "--accent-soft": "#dcebd9", "--focus": "#1f5fae", "--ok": "#2f8f5b", "--warn": "#c98a00",
-  "--bad": "#c8412e", "--none": "#a3a89a", "--c1": "#2a78d6", "--c2": "#eb6834", "--c3": "#1baf7a", "--c4": "#eda100", "--c5": "#6250d6", "--c6": "#9a9994" };
+  "--bad": "#c8412e", "--none": "#a3a89a", "--c1": "#2a78d6", "--c2": "#eb6834", "--c3": "#1baf7a", "--c4": "#eda100", "--c5": "#6250d6", "--c6": "#9a9994", "--other": "#cfcdc4", "--amb": "#e6e3da" };
 let EXPORT = null;
 const css = v => (EXPORT && EXPORT[v]) || getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const S = { N: new Map(), kids: new Map(), gen: new Map(), meta: null, paint: null, snps: null, geno: new Map(),
@@ -451,6 +468,7 @@ async function select(id) {
   card.querySelectorAll("[data-lx]").forEach(b => b.onclick = () => lineExport(id, b.dataset.lx, b));
   if (S.pending && S.pending.id === id) { const b = card.querySelector("[data-pending]"); if (b) b.onclick = () => { const k = S.pending.kind; S.pending = null; b.closest(".banner").remove(); lineExport(id, k, b); }; }
   if (n.trio) drawIdeogram(id);
+  if (n.genotyped && LIN.focal !== id) linSetFocal(id);
 }
 
 async function drawIdeogram(id) {
@@ -698,6 +716,254 @@ async function lineExport(id, kind, btn) {
   } catch (e) { toast("Export failed: " + e.message); }
   finally { if (btn) btn.disabled = false; }
 }
+
+// ---------------------------------------------------------------- lineage haplotypes (chained, PATRIOT-style tracing)
+// Every genotyped line in the chosen set is painted against its nearest genotyped parents (forward-backward HMM),
+// and labels are passed down: a segment a line got from parent P carries whatever label P has there.
+const LIN = { focal: null, anc: new Map(), include: new Set(), flag: new Set(), res: null, chr: null, locus: null, busy: false, minRun: 15, minBp: 1e6 };
+const NOCALL = -2, AMB = -1, NONPAR = -3;
+
+function linAncestors(focal, depth) {
+  const out = new Map(), seen = new Set([focal]); let front = [[focal, 0]];
+  while (front.length) {
+    const nxt = [];
+    for (const [id, d] of front) { if (d >= depth) continue;
+      for (const e of S.N.get(id).parents) { if (seen.has(e.p)) continue; seen.add(e.p);
+        if (S.N.get(e.p).genotyped) out.set(e.p, d + 1); nxt.push([e.p, d + 1]); } }
+    front = nxt;
+  }
+  return out;
+}
+function linSetFocal(id) {
+  LIN.focal = id; LIN.res = null; LIN.chr = null; LIN.locus = null; LIN.flag = new Set();
+  linBuildTable();
+  const n = S.N.get(id);
+  if (!LIN.anc.size) { $("#linsrc").textContent = `${label(n)} has no genotyped ancestors within ${$("#lindepth").value} generations.`; $("#linview").innerHTML = `<p class="empty">Nothing to trace. Try more generations.</p>`; $("#linlocus").textContent = ""; return; }
+  linRun();
+}
+function linBuildTable() {
+  LIN.anc = linAncestors(LIN.focal, +$("#lindepth").value);
+  LIN.include = new Set(LIN.anc.keys());
+  const rows = [...LIN.anc.entries()].sort((a, b) => a[1] - b[1] || label(S.N.get(a[0])).localeCompare(label(S.N.get(b[0]))));
+  $("#linancsum").textContent = `Ancestors used: ${rows.length} genotyped within ${$("#lindepth").value} generations (choose which to use and highlight)`;
+  $("#linancbody").innerHTML = rows.map(([a, d]) => `<tr><td><input type="checkbox" data-inc="${esc(a)}" id="inc-${esc(a)}" checked aria-label="Use ${esc(label(S.N.get(a)))}"></td><td><input type="checkbox" data-flag="${esc(a)}" id="flag-${esc(a)}" aria-label="Highlight ${esc(label(S.N.get(a)))}"></td><td>${esc(label(S.N.get(a)))}</td><td class="mono">${esc(S.N.get(a).accid || a)}</td><td class="num">${d}</td></tr>`).join("");
+  $("#linancbody").querySelectorAll("[data-inc]").forEach(c => c.onchange = () => { c.checked ? LIN.include.add(c.dataset.inc) : LIN.include.delete(c.dataset.inc); linRun(); });
+  $("#linancbody").querySelectorAll("[data-flag]").forEach(c => c.onchange = () => { c.checked ? LIN.flag.add(c.dataset.flag) : LIN.flag.delete(c.dataset.flag); linRun(); });
+}
+$("#lindepth").onchange = () => { if (LIN.focal) linSetFocal(LIN.focal); };
+$("#linrun").onclick = () => { if (S.current && S.N.get(S.current).genotyped) { if (S.current !== LIN.focal) linSetFocal(S.current); else linRun(); } };
+
+async function genoVec(id) {
+  const r = await genoRow(id), m = S.meta.n_snps, g = new Int8Array(m);
+  for (let j = 0; j < m; j++) { const v = gAt(r, j); g[j] = v === 3 ? -1 : v; }
+  return g;
+}
+function chromIndex(sn) {
+  if (sn._ci) return sn._ci;
+  const ci = {};
+  sn.chrom.forEach((c, j) => { if (!S.meta.chrom_len[c]) return; if (!ci[c]) ci[c] = [j, j]; ci[c][1] = j; });
+  return (sn._ci = ci);
+}
+function linSources(id, inc, depth = 0, acc = new Set()) {
+  for (const e of S.N.get(id).parents) {
+    if (inc.has(e.p)) acc.add(e.p);
+    else if (depth < 6) linSources(e.p, inc, depth + 1, acc);
+  }
+  return [...acc];
+}
+
+// forward-backward over one line's called markers; states = sources + one "matches none" state
+function linFB(g, srcG, a, b) {
+  const k = srcG.length, K = k + 1, idx = [];
+  for (let j = a; j <= b; j++) if (g[j] === 0 || g[j] === 2) idx.push(j);
+  const n = idx.length; if (!n) return { idx, P: new Float32Array(0), K };
+  const E = new Float64Array(n * K);
+  for (let t = 0; t < n; t++) { const j = idx[t], gv = g[j];
+    for (let s = 0; s < k; s++) { const v = srcG[s][j]; E[t * K + s] = (v === 0 || v === 2) ? (v === gv ? 0.99 : 0.01) : 0.5; }
+    E[t * K + k] = 0.25; }
+  const rho = k > 1 ? 2e-3 : 0, eo = 1e-4, xo = 0.02, stay = 1 - rho - eo;
+  const F = new Float64Array(n * K), B = new Float64Array(n * K), c = new Float64Array(n);
+  for (let s = 0; s < K; s++) F[s] = (s < k ? (1 - 1e-3) / k : 1e-3) * E[s];
+  c[0] = F.subarray(0, K).reduce((x, y) => x + y, 0); for (let s = 0; s < K; s++) F[s] /= c[0];
+  for (let t = 1; t < n; t++) {
+    let sumS = 0; for (let s = 0; s < k; s++) sumS += F[(t - 1) * K + s]; const po = F[(t - 1) * K + k]; let tot = 0;
+    for (let s = 0; s < k; s++) { const ps = F[(t - 1) * K + s];
+      const v = (ps * stay + (k > 1 ? (sumS - ps) * rho / (k - 1) : 0) + po * xo / k) * E[t * K + s]; F[t * K + s] = v; tot += v; }
+    const vo = (sumS * eo + po * (1 - xo)) * E[t * K + k]; F[t * K + k] = vo; tot += vo;
+    c[t] = tot; for (let s = 0; s < K; s++) F[t * K + s] /= tot;
+  }
+  for (let s = 0; s < K; s++) B[(n - 1) * K + s] = 1;
+  for (let t = n - 2; t >= 0; t--) {
+    const nx = new Float64Array(K); for (let s = 0; s < K; s++) nx[s] = B[(t + 1) * K + s] * E[(t + 1) * K + s];
+    let sumN = 0; for (let s = 0; s < k; s++) sumN += nx[s];
+    for (let s = 0; s < k; s++) B[t * K + s] = (nx[s] * stay + (k > 1 ? (sumN - nx[s]) * rho / (k - 1) : 0) + nx[k] * eo) / c[t + 1];
+    B[t * K + k] = (sumN * xo / k + nx[k] * (1 - xo)) / c[t + 1];
+  }
+  const P = new Float32Array(n * K);
+  for (let t = 0; t < n; t++) { let z = 0; for (let s = 0; s < K; s++) z += F[t * K + s] * B[t * K + s];
+    for (let s = 0; s < K; s++) P[t * K + s] = F[t * K + s] * B[t * K + s] / z; }
+  return { idx, P, K };
+}
+
+async function linRun() {
+  if (!LIN.focal || LIN.busy) return;
+  LIN.busy = true; $("#linview").innerHTML = `<p class="empty">Tracing haplotypes\u2026</p>`;
+  try {
+    const sn = await snps(), ci = chromIndex(sn), m = S.meta.n_snps;
+    const inc = new Set([...LIN.include, LIN.focal]);
+    const order = [...inc].sort((x, y) => S.gen.get(x) - S.gen.get(y));
+    const G = new Map(); await Promise.all(order.map(async id => G.set(id, await genoVec(id))));
+    const labels = [], labIdx = new Map();
+    const labOf = id => { if (!labIdx.has(id)) { labIdx.set(id, labels.length); labels.push(id); } return labIdx.get(id); };
+    const own = new Map(), out = new Map(), srcs = new Map(), xo = new Map(), assign = new Map(), missing = new Set();
+    for (const id of order) {
+      const src = linSources(id, inc).filter(s => own.has(s)); srcs.set(id, src);
+      if (src.length && S.N.get(id).parents.some(e => !inc.has(e.p) && !linSources(e.p, inc).length)) missing.add(id);
+      const lab = new Int32Array(m).fill(NOCALL), asg = new Int16Array(m).fill(-1), cross = [];
+      if (!src.length) lab.fill(labOf(id));
+      else {
+        const gs = src.map(s => G.get(s)), outs = src.map(s => out.get(s)), g = G.get(id);
+        for (const [c, [a, b]] of Object.entries(ci)) {
+          const { idx, P, K } = linFB(g, gs, a, b), k = K - 1; const runs = [];
+          for (let t = 0; t < idx.length; t++) {
+            const j = idx[t];
+            if (P[t * K + k] > 0.5) { lab[j] = NONPAR; continue; }
+            const w = new Map(); let best = -1, bw = 0;
+            for (let s = 0; s < k; s++) { const p = P[t * K + s]; if (p < 1e-4) continue; const L = outs[s][j]; w.set(L, (w.get(L) || 0) + p); if (p > bw) { bw = p; best = s; } }
+            let top = AMB, tw = 0; for (const [L, v] of w) if (v > tw) { tw = v; top = L; }
+            lab[j] = tw >= 0.9 && top !== NOCALL ? top : AMB;
+            if (bw >= 0.9) { asg[j] = best; const r = runs[runs.length - 1];
+              if (r && r[0] === best) { r[2] = sn.pos[j]; r[3]++; } else runs.push([best, sn.pos[j], sn.pos[j], 1]); }
+          }
+          // crossovers: switches between confident runs of at least LIN.minRun markers and LIN.minBp bp (shorter flips are treated as noise)
+          const solid = []; for (const r of runs) { if (r[3] < LIN.minRun || r[2] - r[1] < LIN.minBp) continue; const l = solid[solid.length - 1]; if (l && l[0] === r[0]) { l[2] = r[2]; l[3] += r[3]; } else solid.push(r.slice()); }
+          for (let q = 1; q < solid.length; q++) cross.push([c, solid[q - 1][2], solid[q][1]]);
+          // carry labels across markers this line did not call
+          let prev = NOCALL; for (let j = a; j <= b; j++) { if (lab[j] === NOCALL) lab[j] = prev; else prev = lab[j]; }
+          prev = NOCALL; for (let j = b; j >= a; j--) { if (lab[j] === NOCALL) lab[j] = prev; else prev = lab[j]; }
+        }
+      }
+      own.set(id, lab); xo.set(id, cross); assign.set(id, asg);
+      out.set(id, LIN.flag.has(id) && src.length ? new Int32Array(m).fill(labOf(id)) : lab);
+    }
+    LIN.res = { order, own, srcs, xo, assign, labels, ci, missing };
+    linDraw();
+  } catch (e) { $("#linview").innerHTML = `<p class="empty">Could not trace: ${esc(e.message)}</p>`; }
+  LIN.busy = false;
+}
+
+function linColors() {
+  const R = LIN.res, pal = ["--c1", "--c2", "--c3", "--c4", "--c5"].map(css), col = new Map();
+  const focal = R.own.get(LIN.focal), cover = new Map();
+  for (let j = 0; j < focal.length; j++) if (focal[j] >= 0) cover.set(focal[j], (cover.get(focal[j]) || 0) + 1);
+  let keyed;
+  if (LIN.flag.size) keyed = R.labels.map((id, i) => [i, LIN.flag.has(id) ? [...LIN.flag].indexOf(id) : 99]).sort((a, b) => a[1] - b[1]);
+  else keyed = R.labels.map((id, i) => [i, -(cover.get(i) || 0)]).sort((a, b) => a[1] - b[1]);
+  keyed.forEach(([i, key], r) => col.set(i, (LIN.flag.size ? key < 99 : r < 5) && r < 5 ? pal[r] : css("--other")));
+  return col;
+}
+
+// standalone: white background, title and legend inside the image, for export
+function linSVG(standalone) {
+  const R = LIN.res, sn = S.snps, L = S.meta.chrom_len, chrs = Object.keys(R.ci).sort(), col = linColors();
+  const font = "IBM Plex Sans, Helvetica, Arial, sans-serif", mono = "IBM Plex Mono, Consolas, monospace";
+  const W = 900, lw = 190, x0 = lw, sw = W - lw - 10, rowH = 16, gap = 18, top = standalone ? 40 : 14;
+  const rows = R.order, zoom = LIN.chr;
+  let spans; // chromosome -> [x start, x width, bp length]
+  if (zoom) spans = { [zoom]: [x0, sw, L[zoom]] };
+  else { const tot = chrs.reduce((s, c) => s + L[c], 0), g = 3, avail = sw - g * (chrs.length - 1); let x = x0; spans = {};
+    for (const c of chrs) { const w = avail * L[c] / tot; spans[c] = [x, w, L[c]]; x += w + g; } }
+  const X = (c, bp) => spans[c][0] + spans[c][1] * bp / spans[c][2];
+  const usedLabels = new Set();
+  const H = top + rows.length * (rowH + gap) + 24 + (standalone ? 18 * Math.ceil((R.labels.length + 3) / 3) : 0);
+  let s = `<svg ${standalone ? 'xmlns="http://www.w3.org/2000/svg" ' : ""}viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Haplotypes traced through the lineage of ${esc(label(S.N.get(LIN.focal)))}" style="max-width:100%;height:auto;display:block">`;
+  s += `<defs><pattern id="lhatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="${css("--amb")}"/><rect width="1.6" height="5" fill="${css("--ink-3")}"/></pattern><pattern id="dhatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2" height="4" fill="${css("--ink")}"/></pattern></defs>`;
+  if (standalone) s += `<rect width="${W}" height="${H}" fill="#ffffff"/><text x="4" y="16" font-size="13" font-weight="600" font-family="${font}" fill="${css("--ink")}">Haplotypes traced through the lineage of ${esc(label(S.N.get(LIN.focal)))} (${esc(S.N.get(LIN.focal).accid || LIN.focal)})${zoom ? ", chromosome " + zoom : ""}</text><text x="4" y="30" font-size="9" font-family="${font}" fill="${css("--ink-3")}">SoySNP50K, Wm82.a2. Each generation painted against its genotyped parents; labels carried down the pedigree.</text>`;
+  rows.forEach((id, r) => {
+    const y = top + r * (rowH + gap), n = S.N.get(id), lab = R.own.get(id), src = R.srcs.get(id);
+    const gen = S.gen.get(id) - S.gen.get(LIN.focal);
+    s += `<text x="4" y="${y + 11}" font-size="10.5" font-weight="${id === LIN.focal ? 600 : 500}" font-family="${font}" fill="${css("--ink")}">${esc((label(n).length > 24 ? label(n).slice(0, 23) + "\u2026" : label(n)))}</text>`;
+    s += `<text x="4" y="${y + 23}" font-size="8" font-family="${font}" fill="${css("--ink-3")}">${src.length ? "from " + esc(src.map(x => label(S.N.get(x))).join(" \u00d7 ").slice(0, 40)) + (R.missing.has(id) ? " + ungenotyped parent" : "") : "source line"}${gen ? " \u00b7 " + gen : ""}</text>`;
+    for (const c of Object.keys(spans)) {
+      const [a, b] = R.ci[c]; const [sx, w] = spans[c];
+      s += `<rect x="${sx}" y="${y}" width="${w}" height="${rowH}" fill="${css("--surface-2")}"/>`;
+      let st = a;
+      for (let j = a + 1; j <= b + 1; j++) {
+        if (j <= b && lab[j] === lab[st]) continue;
+        const L0 = st === a ? 0 : (sn.pos[st - 1] + sn.pos[st]) / 2, L1 = j > b ? spans[c][2] : (sn.pos[j - 1] + sn.pos[j]) / 2, v = lab[st];
+        const fill = v >= 0 ? col.get(v) : v === AMB ? "url(#lhatch)" : v === NONPAR ? "url(#dhatch)" : css("--surface-2");
+        if (v >= 0) usedLabels.add(v);
+        const nm = v >= 0 ? label(S.N.get(R.labels[v])) : v === AMB ? "source cannot be told apart" : v === NONPAR ? "matches no genotyped parent" : "no data";
+        s += `<rect x="${X(c, L0).toFixed(2)}" y="${y}" width="${Math.max(X(c, L1) - X(c, L0), 0.4).toFixed(2)}" height="${rowH}" fill="${fill}"><title>${esc(label(n))}, ${c}:${(L0 / 1e6).toFixed(2)}-${(L1 / 1e6).toFixed(2)} Mb: ${esc(nm)}</title></rect>`;
+        st = j;
+      }
+      if (!zoom) s += `<rect x="${sx}" y="${y}" width="${w}" height="${rowH}" fill="transparent" data-chr="${c}" style="cursor:zoom-in"><title>${c}: click to zoom</title></rect>`;
+      else s += `<rect x="${sx}" y="${y}" width="${w}" height="${rowH}" fill="transparent" data-locus="${c}" style="cursor:crosshair"/>`;
+    }
+    for (const [c, p0, p1] of R.xo.get(id)) { if (!spans[c]) continue; const xa = X(c, p0), xb = X(c, p1);
+      s += zoom ? `<path d="M${xa} ${y - 2} V${y - 6} H${Math.max(xb, xa + 1.5)} V${y - 2}" fill="none" stroke="${css("--ink-2")}" stroke-width="1"><title>Crossover between ${(p0 / 1e6).toFixed(2)} and ${(p1 / 1e6).toFixed(2)} Mb</title></path>`
+                : `<rect x="${((xa + xb) / 2 - 0.5).toFixed(2)}" y="${y - 6}" width="1" height="5" fill="${css("--ink-2")}"/>`; }
+  });
+  const yb = top + rows.length * (rowH + gap) - gap + 12;
+  if (zoom) { for (let mb = 0; mb * 1e6 <= L[zoom]; mb += 5) { const x = X(zoom, mb * 1e6); s += `<line x1="${x}" x2="${x}" y1="${top - 8}" y2="${yb - 8}" stroke="${css("--line")}" stroke-width="0.6"/><text x="${x}" y="${yb + 2}" text-anchor="middle" font-size="8.5" font-family="${mono}" fill="${css("--ink-3")}">${mb}</text>`; }
+    s += `<text x="${x0 + sw}" y="${yb + 13}" text-anchor="end" font-size="8.5" font-family="${font}" fill="${css("--ink-3")}">Mb on ${zoom}</text>`;
+    if (LIN.locus) { const x = X(zoom, LIN.locus); s += `<line x1="${x}" x2="${x}" y1="${top - 10}" y2="${yb - 6}" stroke="${css("--focus")}" stroke-width="1.5"/>`; } }
+  else for (const c of chrs) s += `<text x="${spans[c][0] + spans[c][1] / 2}" y="${yb + 2}" text-anchor="middle" font-size="8.5" font-family="${mono}" fill="${css("--ink-3")}">${c.slice(2)}</text>`;
+  if (standalone) {
+    const items = [...usedLabels].filter(i => !LIN.flag.size || LIN.flag.has(R.labels[i])).map(i => [col.get(i), label(S.N.get(R.labels[i]))])
+      .concat(LIN.flag.size ? [[css("--other"), "other ancestors"]] : []).concat([["url(#lhatch)", "source cannot be told apart"], ["url(#dhatch)", "matches no genotyped parent"]]);
+    items.forEach(([f, t], k) => { const x = 4 + (k % 3) * 296, y = yb + 22 + Math.floor(k / 3) * 18;
+      s += `<rect x="${x}" y="${y}" width="11" height="11" rx="2" fill="${f}" stroke="${css("--line")}" stroke-width="0.5"/><text x="${x + 16}" y="${y + 9.5}" font-size="9.5" font-family="${font}" fill="${css("--ink-2")}">${esc(t.slice(0, 40))}</text>`; });
+  }
+  s += `</svg>`;
+  return { svg: s, W, H, used: usedLabels, col };
+}
+
+function linDraw() {
+  const R = LIN.res; if (!R) return;
+  const { svg, used, col } = linSVG(false);
+  const nGen = R.order.filter(id => R.srcs.get(id).length).length;
+  $("#linsrc").textContent = `${label(S.N.get(LIN.focal))}: ${R.order.length} genotyped lines, ${nGen} painted against their parents${LIN.chr ? ", showing " + LIN.chr : ""}.`;
+  const leg = [...used].filter(i => !LIN.flag.size || LIN.flag.has(R.labels[i])).map(i => `<span><i style="background:${col.get(i)}"></i>${esc(label(S.N.get(R.labels[i])))}${LIN.flag.has(R.labels[i]) ? " (highlighted)" : ""}</span>`).join("") +
+    `<span><i style="background-image:repeating-linear-gradient(45deg,${css("--ink-3")} 0 1.5px,${css("--amb")} 1.5px 4px)"></i>source cannot be told apart</span>` +
+    `<span><i style="background-image:repeating-linear-gradient(45deg,${css("--ink")} 0 2px,transparent 2px 4px)"></i>matches no genotyped parent</span>` +
+    (LIN.flag.size ? `<span><i style="background:${css("--other")}"></i>other ancestors</span>` : "");
+  $("#linview").innerHTML = (LIN.chr ? `<p><button type="button" id="linback">Back to whole genome</button></p>` : "") + svg + `<div class="ancleg" style="margin-top:6px">${leg}</div>`;
+  if (LIN.chr) $("#linback").onclick = () => { LIN.chr = null; LIN.locus = null; $("#linlocus").textContent = ""; linDraw(); };
+  $("#linview").querySelectorAll("[data-chr]").forEach(el => el.addEventListener("click", () => { LIN.chr = el.dataset.chr; LIN.locus = null; linDraw(); }));
+  const svgEl = $("#linview svg");
+  $("#linview").querySelectorAll("[data-locus]").forEach(el => el.addEventListener("click", ev => {
+    const pt = svgEl.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY; const p = pt.matrixTransform(svgEl.getScreenCTM().inverse());
+    const W = 900, x0 = 190, sw = W - 190 - 10; LIN.locus = Math.max(0, (p.x - x0) / sw * S.meta.chrom_len[LIN.chr]); linDraw(); linTraceLocus();
+  }));
+  if (LIN.locus) linTraceLocus();
+}
+
+function linTraceLocus() {
+  const R = LIN.res, sn = S.snps, c = LIN.chr, [a, b] = R.ci[c];
+  let j = a; while (j < b && sn.pos[j] < LIN.locus) j++;
+  const steps = []; let id = LIN.focal, guard = 0;
+  while (id && guard++ < 20) {
+    const src = R.srcs.get(id); if (!src.length) { steps.push(`${label(S.N.get(id))} (source line in this set)`); break; }
+    const asg = R.assign.get(id); let k = j, d = 0; while (asg[k] < 0 && d < 400) { d++; k = (d % 2 ? j + (d + 1) / 2 : j - d / 2); if (k < a || k > b) k = j; }
+    if (asg[k] < 0) { steps.push(`${label(S.N.get(id))} (cannot tell which parent)`); break; }
+    steps.push(label(S.N.get(id))); id = src[asg[k]];
+  }
+  $("#linlocus").textContent = `Locus ${c}:${(LIN.locus / 1e6).toFixed(2)} Mb traces back: ${steps.join(" \u2190 ")}`;
+}
+
+async function linExport(kind) {
+  if (!LIN.res) return toast("Trace a lineage first.");
+  EXPORT = LIGHT; let out; try { out = linSVG(true); } finally { EXPORT = null; }
+  const stem = stemOf(LIN.focal) + "_lineage" + (LIN.chr ? "_" + LIN.chr : "");
+  if (kind === "svg") return save(stem + ".svg", out.svg);
+  const img = new Image(); img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(out.svg); await img.decode();
+  const cv = document.createElement("canvas"); cv.width = out.W * 2.5; cv.height = out.H * 2.5;
+  const ctx = cv.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height); ctx.drawImage(img, 0, 0, cv.width, cv.height);
+  return save(stem + ".png", await canvasBlob(cv));
+}
+$("#linsvg").onclick = () => linExport("svg");
+$("#linpng").onclick = () => linExport("png");
 
 // ---------------------------------------------------------------- relationships
 function coanFactory() {

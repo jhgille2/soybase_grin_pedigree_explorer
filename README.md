@@ -13,6 +13,13 @@ An interactive browser for the written pedigrees of publicly genotyped USDA soyb
 - **Line stability (node outline).** Heterozygosity, and how far accessions sharing a name disagree with each other.
 - **Line card.** GRIN passport fields, the written pedigree, how the pedigree name was matched to an accession, each recorded parent with its verdict, and the trio-test result. For the 941 fully tested lines it adds a chromosome map coloured by parent of origin, with non-parental blocks marked.
 - **Exports for one line.** A full PDF report, passport and test results (JSON or CSV), marker genotypes (CSV), the haplotype map (PNG or SVG), haplotype segments (CSV) and a pedigree diagram (PNG). Links in the PDF report open this site at the line and offer the matching file.
+- **Lineage haplotypes.** For any genotyped line, a stacked genome view of the line and its genotyped ancestors, 1 to 6 generations back, computed in the browser:
+  - Each generation is painted against its own nearest genotyped parents (forward-backward hidden Markov model), and the labels are carried down the pedigree. This follows the chained tracing of PATRIOT (Shook, Lourenco & Singh 2021, *Front. Plant Sci.* 12:676269, [doi:10.3389/fpls.2021.676269](https://doi.org/10.3389/fpls.2021.676269)).
+  - Stretches where the parents are identical by state are shown as "source cannot be told apart" instead of being forced to one parent. Material matching no genotyped parent gets its own pattern.
+  - Crossovers in each generation are marked: switches between parental runs of at least 15 markers and 1 Mb.
+  - Choose which ancestors to use, and highlight any of them, including intermediate lines, to follow their segments through later generations.
+  - Zoom into a chromosome and click a position to trace that locus back through the pedigree.
+  - Export the view as SVG or PNG.
 - **Selection workbench.** Select part of the graph to get:
   - pedigree (A) and marker (G, VanRaden) relationship matrices;
   - a comparison of the two, listing the pairs that disagree most;
