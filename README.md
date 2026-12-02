@@ -6,7 +6,7 @@ An interactive browser for the written pedigrees of publicly genotyped USDA soyb
 
 ## What it shows
 
-- **Pedigree graph.** 3,364 lines linked by the pedigrees recorded in GRIN-Global, 2,161 of them genotyped. Search for a line by name or PI number, then walk back through its ancestors, forward through its descendants, or both.
+- **Pedigree graph.** 3,364 lines linked by the pedigrees recorded in GRIN-Global, 2,161 of them genotyped. Search for a line by name or PI number, then walk back through its ancestors, forward through its descendants, or both. By default, a branch that reaches the generation limit at an intermediate cross keeps going until it ends at a named line; untick *Extend crosses to named lines* to stop exactly at the limit.
 - **Parent links (edge colour).** How well the markers support each recorded parent: supported, partly supported, contradicted, or not testable.
   - Thick edges come from a full trio test, where every recorded ancestor is genotyped.
   - Thin edges come from a marker screen: the recorded parent should rank among the accessions closest to the line.

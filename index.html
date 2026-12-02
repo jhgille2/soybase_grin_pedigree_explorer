@@ -164,6 +164,7 @@ td.num, th.num { text-align: right }
       <label for="depth">Generations</label>
       <div class="depthrow"><input type="range" id="depth" min="1" max="10" value="4"><span id="depthv" class="num">4</span></div>
     </div>
+    <label style="display:inline-flex;align-items:center;gap:6px;font-size:.85rem;color:var(--ink-2)" title="When the walk stops at an intermediate cross, keep going through crosses until each branch ends at a named line"><input type="checkbox" id="extend" checked> Extend crosses to named lines</label>
     <button class="primary" type="submit">Show pedigree</button>
     <button type="button" id="addcmp" title="Draw this line's pedigree together with the lines already shown">Add to comparison</button>
     <span class="spacer"></span>
@@ -373,6 +374,18 @@ function walk(focus, depth, dir) {
     front = nxt;
     if (out.size > 450) break;
   }
+  // An intermediate cross at the edge says nothing on its own: keep walking through crosses
+  // until every branch ends at a named line.
+  if ($("#extend").checked) {
+    const stack = [...out].filter(id => S.N.get(id).kind === "cross");
+    while (stack.length) {
+      const id = stack.pop(), n = S.N.get(id);
+      const next = [];
+      if (dir !== "down") for (const e of n.parents) next.push(e.p);
+      if (dir !== "up") for (const k of S.kids.get(id) || []) next.push(k);
+      for (const x of next) if (!out.has(x)) { out.add(x); if (S.N.get(x).kind === "cross") stack.push(x); }
+    }
+  }
   return [...out];
 }
 
@@ -513,6 +526,7 @@ $("#addcmp").onclick = () => {
 };
 $("#cmpclear").onclick = () => { S.foci = []; draw(); };
 $("#cmptrim").onchange = () => { if (S.foci.length > 1) draw(); };
+$("#extend").onchange = () => draw();
 
 // ---------------------------------------------------------------- line card
 function pill(v, text) { return `<span class="pill v-${v}">${esc(text)}</span>`; }
