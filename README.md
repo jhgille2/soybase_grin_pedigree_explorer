@@ -39,7 +39,14 @@ An interactive browser for the written pedigrees of publicly genotyped USDA soyb
   - pedigree (A) and marker (G, VanRaden) relationship matrices;
   - a comparison of the two, listing the pairs that disagree most;
   - founder contributions and the effective number of founders;
-  - CSV exports of the pedigree table, genotypes, matrices and pairwise comparisons.
+  - CSV exports of the pedigree table, genotypes, matrices and pairwise comparisons, and a TSV of the selection's sequencing records.
+- **Sequencing data.** Each line card lists the public genome assemblies, long reads (PacBio, Nanopore), whole-genome short reads, GBS and other runs (RNA-seq and the like) found for the line, with links to each record. It also counts how many of the line's recorded ancestors have each kind of data, and downloads the records for the line alone or for the line and every ancestor.
+- **Comparing lines.** *Add to comparison* (next to the search box, or on a line card) draws several pedigrees together, up to 12 lines. Ancestors found in more than one pedigree are shaded. An option keeps only the paths through shared ancestors. A panel lists, for each pair of lines:
+  - the coefficient of parentage over every recorded generation;
+  - SNP identity;
+  - the nearest shared ancestors.
+
+  A second table gives each shared ancestor's expected contribution to every compared line. The pairs, shared ancestors and the sequencing records for all the compared pedigrees can be downloaded. A comparison has its own link, `#compare=<id>,<id>,...`.
 
 ## Methods in brief
 
@@ -70,6 +77,12 @@ An interactive browser for the written pedigrees of publicly genotyped USDA soyb
   - QTL cM intervals are placed on Wm82.a2 in two steps. Consensus-map SNPs are first converted from Glyma1 to Wm82.a2. A monotone cM-to-bp curve per linkage group is then interpolated. Positions are approximate, often off by 1–2 Mb.
   - Gene IDs without a 50K SNP are placed by interpolating their gene number between tagged genes. Checked by leaving out each tagged gene in turn, this gives a median error of 4 kb, with 95% within 35 kb.
 
+- Sequencing records:
+  - INSDC (NCBI SRA, BioSample and Assembly), downloaded in full for *Glycine max* and *G. soja* through the [ENA Portal API](https://www.ebi.ac.uk/ena/portal/api) (`build/sequencing/fetch_ena.py`);
+  - the genome assemblies and resequencing and GBS panels of the [SoyBase/LIS Data Store](https://data.soybase.org/Glycine/max/).
+
+  Records are matched to lines by name, synonym and PI number (`build/46_sequencing.py`). Names that only a few accessions share are kept and flagged as ambiguous. Records that describe a cross or a progeny population are not attached to its parents. China's GSA/GWH archives are not searched.
+
 Please cite both sources when you use the explorer or its exports.
 
 ## Repository layout
@@ -81,6 +94,7 @@ Please cite both sources when you use the explorer or its exports.
 | `paint.json` | parent-of-origin segments for the fully tested trios |
 | `snps.json` | SNP map and the thinned SNP set used for G |
 | `loci.json` | SoyBase QTL intervals, 50K-tagged gene models and named genes on Wm82.a2 (built by `build/37_build_loci.py`) |
+| `seq.json` | sequencing records matched to each line (built by `build/46_sequencing.py` from the tables in `build/sequencing/`) |
 | `geno/` | 2-bit packed genotypes, base64 text, 150 lines per file |
 | `build/` | scripts that produced the data files |
 

@@ -1,0 +1,3 @@
+ENA Portal API (https://www.ebi.ac.uk/ena/portal/api), query: tax_tree(3847) OR tax_tree(3848)
+Downloaded: 2026-12-02 22:51 UTC
+Samples: 63370; runs: 47400 (41094 sample x study x platform groups); assemblies: 61

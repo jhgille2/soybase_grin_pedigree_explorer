@@ -18,7 +18,7 @@
   --accent: #2f6b3a; --accent-soft: #dcebd9; --focus: #1f5fae;
   --ok: #2f8f5b; --warn: #c98a00; --bad: #c8412e; --none: #a3a89a;
   --c1: #2a78d6; --c2: #eb6834; --c3: #1baf7a; --c4: #eda100; --c5: #6250d6; --c6: #9a9994;
-  --heat0: #f1f5fb; --heat1: #1f4f8f; --other: #cfcdc4; --amb: #e6e3da;
+  --heat0: #f1f5fb; --heat1: #1f4f8f; --other: #cfcdc4; --amb: #e6e3da; --shared: #f6dfb8;
   --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-head: "IBM Plex Sans Condensed", "IBM Plex Sans", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
@@ -28,13 +28,13 @@
   --accent: #8cc792; --accent-soft: #24362a; --focus: #7fb0f0;
   --ok: #4fbf7f; --warn: #e6a92a; --bad: #ef6a55; --none: #5d6354;
   --c1: #5b9be6; --c2: #f08a5d; --c3: #3fc893; --c4: #f2b632; --c5: #8a7cf0; --c6: #9a9994;
-  --heat0: #1d2430; --heat1: #8fbaf2; --other: #575b50; --amb: #34382e; color-scheme: dark } }
+  --heat0: #1d2430; --heat1: #8fbaf2; --other: #575b50; --amb: #34382e; --shared: #5b4520; color-scheme: dark } }
 :root[data-theme="dark"] {
   --bg: #12140f; --surface: #1b1e17; --surface-2: #23271e; --line: #343a2d; --ink: #eef0e8; --ink-2: #b9bfae; --ink-3: #868d7b;
   --accent: #8cc792; --accent-soft: #24362a; --focus: #7fb0f0;
   --ok: #4fbf7f; --warn: #e6a92a; --bad: #ef6a55; --none: #5d6354;
   --c1: #5b9be6; --c2: #f08a5d; --c3: #3fc893; --c4: #f2b632; --c5: #8a7cf0; --c6: #9a9994;
-  --heat0: #1d2430; --heat1: #8fbaf2; --other: #575b50; --amb: #34382e; color-scheme: dark }
+  --heat0: #1d2430; --heat1: #8fbaf2; --other: #575b50; --amb: #34382e; --shared: #5b4520; color-scheme: dark }
 * { box-sizing: border-box }
 body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 14px; line-height: 1.45 }
 .wrap { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 18px 40px; max-width: 1500px; margin: 0 auto; display: grid; gap: 16px }
@@ -99,6 +99,19 @@ input[type=search], select { background: var(--surface); border: 1px solid var(-
 .locres { display: grid; gap: 6px; font-size: .86rem; color: var(--ink-2) }
 .locres table { font-size: .82rem }
 .empty { color: var(--ink-3); font-size: .9rem }
+.cmpbar[hidden], .bench[hidden] { display: none }
+.cmpbar { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: .85rem; color: var(--ink-2); width: 100% }
+.chip { display: inline-flex; align-items: center; gap: 4px; background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 999px; padding: 1px 4px 1px 10px; font-size: .8rem; color: var(--ink) }
+.chip button { border: 0; background: transparent; padding: 0 5px; font-size: .9rem; line-height: 1; cursor: pointer; color: var(--ink-2) }
+.seqsum { display: flex; flex-wrap: wrap; gap: 6px }
+.seqtag { font-size: .76rem; border-radius: 6px; padding: 3px 8px; background: var(--surface-2); color: var(--ink-3) }
+.seqtag.has { background: var(--accent-soft); color: var(--ink); font-weight: 500 }
+.seqtag b { font-family: var(--font-mono); font-weight: 500 }
+.card details summary { cursor: pointer; font-size: .84rem; color: var(--ink-2) }
+.seqlist { display: grid; gap: 5px; margin: 6px 0 2px; font-size: .8rem }
+.seqlist div { border-left: 3px solid var(--line); padding-left: 8px; overflow-wrap: anywhere }
+.seqlist div.amb { border-left-color: var(--warn) }
+.seqlist .note { font-size: .74rem }
 
 .bench { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 14px }
 .benchhead { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; justify-content: space-between }
@@ -152,8 +165,12 @@ td.num, th.num { text-align: right }
       <div class="depthrow"><input type="range" id="depth" min="1" max="10" value="4"><span id="depthv" class="num">4</span></div>
     </div>
     <button class="primary" type="submit">Show pedigree</button>
+    <button type="button" id="addcmp" title="Draw this line's pedigree together with the lines already shown">Add to comparison</button>
     <span class="spacer"></span>
     <span class="status" id="status">Loading pedigree data…</span>
+    <div class="cmpbar" id="cmpbar" hidden><span>Comparing:</span><span id="cmpchips" style="display:contents"></span>
+      <label style="display:inline-flex;gap:5px;align-items:center"><input type="checkbox" id="cmptrim"> Only paths through shared ancestors</label>
+      <button type="button" id="cmpclear">Clear comparison</button></div>
   </form>
 
   <div class="main">
@@ -179,11 +196,20 @@ td.num, th.num { text-align: right }
         <span><i class="lg-node" style="border-color:var(--bad)"></i>unstable</span>
         <span><i class="lg-node" style="border-style:dashed;background:transparent"></i>not genotyped</span>
         <span><b class="mono" style="color:var(--warn)">≈</b>&nbsp;uncertain name match</span>
+        <span id="lgshared" hidden><i class="lg-node" style="background:var(--shared);border-color:var(--ink-3)"></i>in more than one compared pedigree</span>
       </div>
     </section>
 
     <aside class="card" id="card" aria-live="polite"><p class="empty">Select a line in the graph to see its passport, tests and haplotype map.</p></aside>
   </div>
+
+  <section class="bench" id="cmp" aria-label="Compared lines" hidden>
+    <div class="benchhead">
+      <div style="display:grid;gap:4px"><h2>How the compared lines are related</h2><p class="status" id="cmpsrc"></p></div>
+      <div class="exports"><button type="button" id="cmppairs">Pairs (.csv)</button><button type="button" id="cmpanc">Shared ancestors (.csv)</button><button type="button" id="cmpseq">Sequencing data, all pedigrees (.tsv)</button></div>
+    </div>
+    <div id="cmpout"></div>
+  </section>
 
   <section class="bench" id="lineage" aria-label="Lineage haplotypes">
     <div class="benchhead">
@@ -222,11 +248,12 @@ td.num, th.num { text-align: right }
       <button type="button" data-exp="A">Pedigree matrix A (.csv)</button>
       <button type="button" data-exp="G">Marker matrix G (.csv)</button>
       <button type="button" data-exp="pairs">A vs G pairs (.csv)</button>
+      <button type="button" data-exp="seq">Sequencing data (.tsv)</button>
     </div>
     <div id="matout"><p class="empty">Press <b>Compute relationships</b> to build the pedigree (A) and marker (G) relationship matrices for this selection.</p></div>
   </section>
 
-  <p class="foot">Data: SoySNP50K genotypes (Song et al. 2015, Wm82.a2 coordinates) for 20,087 USDA accessions and GRIN-Global passport records. Edges come from parsing each accession's written pedigree, supplemented and cross-checked with the <a href="https://www.soybase.org/tools/parentage/" target="_blank" rel="noopener">SoyBase parentage table</a> (mostly breeding lines GRIN describes only in prose). Registration citations, PVP numbers and experimental names come from GRIN's intellectual-property records, with article DOIs matched through Crossref; traits are summarised from GRIN-Global evaluation observations. <b>Trio test</b>: every recorded ancestor genotyped; non-parental marker blocks are measured across the genome (consistent / minor ≤5% / substantial 5–25% / incompatible &gt;25% of genome). <b>Marker screen</b>: where only some ancestors are genotyped, a parent is "supported" when it ranks among the closest 1% of all accessions to the child, "partly" at 1–10%, "contradicted" beyond 10%; parents expected to contribute under 25% are not screened. <b>Stability</b>: heterozygosity and divergence between accessions that carry the same name (stable &lt;2%, variable &lt;5% het and &lt;10% divergence). <b>A</b> treats lines as inbred and founders as unrelated; <b>G</b> is VanRaden's matrix on 8,216 thinned SNPs with panel allele frequencies.</p>
+  <p class="foot">Data: SoySNP50K genotypes (Song et al. 2015, Wm82.a2 coordinates) for 20,087 USDA accessions and GRIN-Global passport records. Edges come from parsing each accession's written pedigree, supplemented and cross-checked with the <a href="https://www.soybase.org/tools/parentage/" target="_blank" rel="noopener">SoyBase parentage table</a> (mostly breeding lines GRIN describes only in prose). Registration citations, PVP numbers and experimental names come from GRIN's intellectual-property records, with article DOIs matched through Crossref; traits are summarised from GRIN-Global evaluation observations. <b>Trio test</b>: every recorded ancestor genotyped; non-parental marker blocks are measured across the genome (consistent / minor ≤5% / substantial 5–25% / incompatible &gt;25% of genome). <b>Marker screen</b>: where only some ancestors are genotyped, a parent is "supported" when it ranks among the closest 1% of all accessions to the child, "partly" at 1–10%, "contradicted" beyond 10%; parents expected to contribute under 25% are not screened. <b>Stability</b>: heterozygosity and divergence between accessions that carry the same name (stable &lt;2%, variable &lt;5% het and &lt;10% divergence). <b>Sequencing data</b>: public genome assemblies, long reads, whole-genome short reads, GBS and other runs matched to each line by name, synonym and PI number from INSDC (NCBI SRA, BioSample and Assembly, through the ENA portal) and the SoyBase/LIS Data Store; China's GSA/GWH archives are not covered. <b>Comparing lines</b>: add several lines to draw their pedigrees together; ancestors found in more than one pedigree are shaded, and coefficients of parentage use every recorded generation. <b>A</b> treats lines as inbred and founders as unrelated; <b>G</b> is VanRaden's matrix on 8,216 thinned SNPs with panel allele frequencies.</p>
 </div>
 <div id="toast" hidden></div>
 
@@ -240,11 +267,11 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 // exports always use the light palette so images and PDFs print well whatever the viewer's theme
 const LIGHT = { "--bg": "#ffffff", "--surface": "#ffffff", "--surface-2": "#eef0ea", "--line": "#d9ddd2", "--ink": "#16190f", "--ink-2": "#4c5244",
   "--ink-3": "#7b8270", "--accent": "#2f6b3a", "--accent-soft": "#dcebd9", "--focus": "#1f5fae", "--ok": "#2f8f5b", "--warn": "#c98a00",
-  "--bad": "#c8412e", "--none": "#a3a89a", "--c1": "#2a78d6", "--c2": "#eb6834", "--c3": "#1baf7a", "--c4": "#eda100", "--c5": "#6250d6", "--c6": "#9a9994", "--other": "#cfcdc4", "--amb": "#e6e3da" };
+  "--bad": "#c8412e", "--none": "#a3a89a", "--c1": "#2a78d6", "--c2": "#eb6834", "--c3": "#1baf7a", "--c4": "#eda100", "--c5": "#6250d6", "--c6": "#9a9994", "--other": "#cfcdc4", "--amb": "#e6e3da", "--shared": "#f6dfb8" };
 let EXPORT = null;
 const css = v => (EXPORT && EXPORT[v]) || getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const S = { N: new Map(), kids: new Map(), gen: new Map(), meta: null, paint: null, snps: null, geno: new Map(),
-            focus: "PI572239", cy: null, shown: [], A: null, G: null, matIds: null };
+            focus: "PI572239", foci: [], seq: null, cy: null, shown: [], A: null, G: null, matIds: null };
 try { cytoscape.use(cytoscapeDagre); } catch (e) {}
 
 function toast(msg) { const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 3200); }
@@ -275,7 +302,9 @@ async function init() {
   dl.appendChild(frag);
   const h = decodeURIComponent(location.hash.slice(1)), route = parseRoute(h);
   if (route) { S.focus = route.id; S.pending = route; }
+  else if (h.startsWith("compare=")) { const ids = h.slice(8).split(",").filter(i => S.N.has(i)); if (ids.length) { S.focus = ids[0]; if (ids.length > 1) S.foci = ids; } }
   else if (h && S.N.has(h)) S.focus = h;
+  loadSeq().then(() => { if (S.current) fillSeq(S.current); if (S.foci.length > 1) renderCompare(); }).catch(() => {});
   $("#q").value = label(S.N.get(S.focus));
   $("#status").textContent = `${S.N.size.toLocaleString()} lines in the pedigree graph, ${g.nodes.filter(n => n.genotyped).length.toLocaleString()} genotyped`;
   draw();
@@ -356,7 +385,8 @@ function cyStyle() {
     { selector: "node[stab = 'unstable']", style: { "border-color": css("--bad"), "border-width": 3.5, "border-style": "double" } },
     { selector: "node[?ungeno]", style: { "border-style": "dashed", "border-color": css("--ink-3"), "background-opacity": 0, "color": css("--ink-2") } },
     { selector: "node[kind = 'cross']", style: { "shape": "diamond", "label": "", "width": 14, "height": 14, "padding": 0, "background-color": css("--ink-3"), "background-opacity": 1, "border-width": 0 } },
-    { selector: "node[?focus]", style: { "background-color": css("--accent-soft"), "font-weight": 600 } },
+    { selector: "node[?shared]", style: { "background-color": css("--shared"), "background-opacity": 1 } },
+    { selector: "node[?focus]", style: { "background-color": css("--accent-soft"), "background-opacity": 1, "font-weight": 600 } },
     { selector: "node:selected", style: { "overlay-color": css("--focus"), "overlay-opacity": 0.18, "overlay-padding": 5 } },
     { selector: "node.current", style: { "underlay-color": css("--focus"), "underlay-opacity": 0.35, "underlay-padding": 6 } },
     { selector: "edge", style: { "curve-style": "bezier", "target-arrow-shape": "triangle", "arrow-scale": 0.8, "width": 1.5,
@@ -372,7 +402,8 @@ function buildElements(ids, focus) {
     const n = S.N.get(id);
     const flag = matchFlag(n) ? " \u2248" : "";
     const lab = n.kind === "cross" ? "" : (n.genotyped ? `${label(n)}${flag}\n${n.name ? n.accid : ""}`.trim() : label(n));
-    els.push({ data: { id, label: lab, kind: n.kind, ungeno: !n.genotyped && n.kind !== "cross", stab: n.stab ? n.stab.level : "", focus: id === focus } });
+    const fo = Array.isArray(focus) ? focus.includes(id) : id === focus;
+    els.push({ data: { id, label: lab, kind: n.kind, ungeno: !n.genotyped && n.kind !== "cross", stab: n.stab ? n.stab.level : "", focus: fo, shared: !!(S.sharedSet && S.sharedSet.has(id)) && n.kind !== "cross" } });
   }
   for (const id of ids) for (const e of S.N.get(id).parents) if (set.has(e.p)) {
     const info = edgeInfo(id, e);
@@ -383,9 +414,30 @@ function buildElements(ids, focus) {
 
 function draw() {
   const depth = +$("#depth").value, dir = $("#dir").value;
-  const ids = walk(S.focus, depth, dir); S.shown = ids;
+  const multi = S.foci.length > 1;
+  let ids;
+  if (multi) {
+    const sets = S.foci.map(f => new Set(walk(f, depth, dir)));
+    const count = new Map();
+    for (const st of sets) for (const x of st) count.set(x, (count.get(x) || 0) + 1);
+    S.sharedSet = new Set([...count].filter(([x, c]) => c > 1 && !S.foci.includes(x)).map(([x]) => x));
+    ids = [...count.keys()];
+    if ($("#cmptrim").checked && S.sharedSet.size) {
+      const set = new Set(ids), memo = new Map();
+      const hasShared = x => { if (memo.has(x)) return memo.get(x); memo.set(x, false);
+        const v = S.sharedSet.has(x) || S.N.get(x).parents.some(e => set.has(e.p) && hasShared(e.p)); memo.set(x, v); return v; };
+      // keep the compared lines, the shared ancestors and everything between them
+      const keep = new Set(S.foci);
+      const down = x => { for (const k of S.kids.get(x) || []) if (set.has(k) && hasShared(k) && !keep.has(k)) { keep.add(k); down(k); } };
+      for (const x of S.sharedSet) { keep.add(x); down(x); }
+      ids = ids.filter(x => keep.has(x));
+    }
+  } else { S.sharedSet = null; ids = walk(S.focus, depth, dir); }
+  S.shown = ids;
+  $("#lgshared").hidden = !multi;
+  renderCmpBar();
   if (dir !== "down" && $("#lindepth").value !== String(depth)) { $("#lindepth").value = String(Math.min(depth, 10)); LIN.focal = null; }
-  const els = buildElements(ids, S.focus);
+  const els = buildElements(ids, multi ? S.foci : S.focus);
   // one Cytoscape instance for the page's life: destroying and recreating it leaves stray render callbacks
   const fresh = !S.cy;
   if (fresh) S.cy = cytoscape({ container: $("#cy"), elements: [], style: cyStyle(), wheelSensitivity: 0.25,
@@ -399,22 +451,26 @@ function draw() {
   if (fresh) bindGraphEvents(cy);
   markCurrent();
   updateSelInfo();
-  if (S.N.get(S.focus).genotyped) try { history.replaceState(null, "", "#" + S.focus); } catch (e) {}
-  const cut0 = ids.length > 450 ? " (stopped at 450 lines; reduce generations)" : "";
+  if (multi) try { history.replaceState(null, "", "#compare=" + S.foci.join(",")); } catch (e) {}
+  else if (S.N.get(S.focus).genotyped) try { history.replaceState(null, "", "#" + S.focus); } catch (e) {}
+  const cut0 = !multi && ids.length > 450 ? " (stopped at 450 lines; reduce generations)" : "";
+  $("#cmp").hidden = !multi;
+  if (multi) renderCompare();
   $("#benchsrc").textContent = `Uses the lines selected in the graph, or every line shown when nothing is selected.${cut0}`;
   S.A = S.G = null;
 }
 
 function bindGraphEvents(cy) {
   cy.on("tap", "node", ev => { if (ev.target.data("kind") !== "cross") select(ev.target.id()); });
-  cy.on("dbltap", "node", ev => { const id = ev.target.id(); if (S.N.get(id).genotyped || S.N.get(id).parents.length) { S.focus = id; draw(); select(id); } });
+  cy.on("dbltap", "node", ev => { const id = ev.target.id(); if (S.N.get(id).genotyped || S.N.get(id).parents.length) { S.focus = id; S.foci = []; draw(); select(id); } });
   cy.on("select unselect", "node", updateSelInfo);
   const tip = $("#tip");
   cy.on("mouseover", "node, edge", ev => {
     const t = ev.target; let html;
     if (t.isNode()) {
       const n = S.N.get(t.id());
-      html = `<b>${esc(label(n))}</b><br>${esc(accLabel(n))}` + (n.stab ? `<br>Stability: ${esc(n.stab.level)} (het ${n.stab.het}%)` : "") + (n.trio ? `<br>Trio test: ${esc(n.trio.outcome)}` : "");
+      html = `<b>${esc(label(n))}</b><br>${esc(accLabel(n))}` + (n.stab ? `<br>Stability: ${esc(n.stab.level)} (het ${n.stab.het}%)` : "") + (n.trio ? `<br>Trio test: ${esc(n.trio.outcome)}` : "") + seqTip(t.id());
+      if (S.sharedSet && S.sharedSet.has(t.id())) html += `<br>In the pedigrees of ${S.foci.filter(f => ancSet(f).has(t.id())).map(f => esc(label(S.N.get(f)))).join(", ")}`;
     } else {
       const [p, c] = t.id().split(">"); const e = S.N.get(c).parents.find(x => x.p === p); const info = edgeInfo(c, e);
       html = `<b>${esc(label(S.N.get(p)))} \u2192 ${esc(label(S.N.get(c)))}</b><br>Expected contribution ${Math.round(e.w * 100)}%` + (e.bc > 1 ? ` (recurrent, ${e.bc} doses)` : "") + `<br>${esc(info.text)}<br>${esc(SRCTXT[e.src || "GRIN"])}`;
@@ -448,8 +504,15 @@ $("#controls").onsubmit = ev => {
   ev.preventDefault();
   const n = findNode($("#q").value);
   if (!n) { toast("No line by that name or PI in the pedigree graph."); return; }
-  S.focus = n.id; draw(); select(n.id);
+  S.focus = n.id; S.foci = []; draw(); select(n.id);
 };
+$("#addcmp").onclick = () => {
+  const n = findNode($("#q").value);
+  if (!n) { toast("No line by that name or PI in the pedigree graph."); return; }
+  addCompare(n.id);
+};
+$("#cmpclear").onclick = () => { S.foci = []; draw(); };
+$("#cmptrim").onchange = () => { if (S.foci.length > 1) draw(); };
 
 // ---------------------------------------------------------------- line card
 function pill(v, text) { return `<span class="pill v-${v}">${esc(text)}</span>`; }
@@ -460,6 +523,7 @@ async function select(id) {
   S.current = id; markCurrent();
   const n = S.N.get(id), card = $("#card");
   let h = `<header><h2>${esc(label(n))}</h2><span class="sub mono">${esc(accLabel(n))}</span></header>`;
+  if (n.kind !== "cross") h += `<div class="exports">${S.foci.includes(id) ? `<button type="button" data-cmprm="${esc(id)}">Remove from comparison</button>` : `<button type="button" data-cmpadd="${esc(id)}">Add to comparison</button>`}</div>`;
   if (n.genotyped) {
     h += `<div class="section"><h3>Passport (GRIN-Global)</h3><dl class="kv">
       ${n.status ? `<dt>Status</dt><dd>${esc(n.status)}</dd>` : ""}
@@ -506,6 +570,7 @@ async function select(id) {
       <dt>Non-parental markers</dt><dd class="num">${t.npa}%</dd><dt>Genome in non-parental blocks</dt><dd class="num">${t.foreign}% (${t.blocks} blocks)</dd>
       ${t.p1 != null ? `<dt>Share from first parent</dt><dd class="num">${Math.round(t.p1 * 100)}%</dd>` : ""}</dl><div id="ideo"><p class="empty">Drawing haplotype map\u2026</p></div></div>`;
   }
+  if (n.kind !== "cross") h += `<div class="section" id="seqsec"><h3>Sequencing data</h3><p class="empty">Looking up public sequencing records…</p></div>`;
   if (n.genotyped) h += `<div class="section"><h3>Export this line</h3><div class="exports">
       <button type="button" class="primary" data-lx="report">Full report (.pdf)</button>
       <button type="button" data-lx="passport-json">Passport and tests (.json)</button>
@@ -519,6 +584,9 @@ async function select(id) {
   card.innerHTML = (S.pending && S.pending.id === id ? pendingBanner(S.pending) : "") + h;
   card.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { const g = b.dataset.go; if (S.cy.$id(g).length) select(g); else { S.focus = g; draw(); select(g); } });
   card.querySelectorAll("[data-lx]").forEach(b => b.onclick = () => lineExport(id, b.dataset.lx, b));
+  card.querySelectorAll("[data-cmpadd]").forEach(b => b.onclick = () => addCompare(b.dataset.cmpadd));
+  card.querySelectorAll("[data-cmprm]").forEach(b => b.onclick = () => removeCompare(b.dataset.cmprm));
+  if (n.kind !== "cross") fillSeq(id);
   if (S.pending && S.pending.id === id) { const b = card.querySelector("[data-pending]"); if (b) b.onclick = () => { const k = S.pending.kind; S.pending = null; b.closest(".banner").remove(); lineExport(id, k, b); }; }
   if (n.trio) drawIdeogram(id);
   if (n.genotyped && LIN.focal !== id) linSetFocal(id);
@@ -1134,6 +1202,177 @@ async function linExport(kind) {
 $("#linsvg").onclick = () => linExport("svg");
 $("#linpng").onclick = () => linExport("png");
 
+// ---------------------------------------------------------------- sequencing data
+const SEQCAT = { assembly: "Genome assembly", long_read: "Long reads", short_read: "Short reads (WGS)",
+  genotyping: "Genotyping (GBS, NAM array)", other: "Other (RNA-seq, ChIP, amplicon…)" };
+let seqLoading = null;
+function loadSeq() { if (!seqLoading) seqLoading = loadJSON("seq.json").then(j => (S.seq = j)); return seqLoading; }
+const seqOf = id => (S.seq && S.seq.rec[id]) || [];
+const safeUrl = u => /^https:\/\//.test(u || "") ? u : "";
+function seqCounts(id) { const c = {}; for (const r of seqOf(id)) c[r[0]] = (c[r[0]] || 0) + 1; return c; }
+function seqTip(id) {
+  if (!S.seq) return ""; const c = seqCounts(id), k = Object.keys(SEQCAT).filter(x => c[x] && x !== "other" && x !== "genotyping");
+  return k.length ? `<br>Sequencing: ${k.map(x => SEQCAT[x].replace(/ \(.*\)/, "").toLowerCase()).join(", ")}` : "";
+}
+// every recorded ancestor (all generations) with its smallest number of steps back
+const ANC = new Map();
+function ancDist(id) {
+  if (ANC.has(id)) return ANC.get(id);
+  const d = new Map(); let front = [id], g = 0;
+  while (front.length) { g++; const nxt = [];
+    for (const x of front) for (const e of S.N.get(x).parents) if (!d.has(e.p) && e.p !== id) { d.set(e.p, g); nxt.push(e.p); }
+    front = nxt; }
+  ANC.set(id, d); return d;
+}
+const ancSet = id => ancDist(id);
+const realAnc = id => [...ancDist(id).keys()].filter(x => S.N.get(x).kind !== "cross");
+
+function seqRecHTML(r) {
+  const [cat, src, ds, det, acc, url, cit, how] = r, amb = how.startsWith("ambiguous");
+  const u = safeUrl(url), c = safeUrl(cit);
+  return `<div class="${amb ? "amb" : ""}">${u ? `<a href="${esc(u)}" target="_blank" rel="noopener" class="mono">${esc(acc)}</a>` : `<span class="mono">${esc(acc)}</span>`} · ${esc(det)}${c ? ` · <a href="${esc(c)}" target="_blank" rel="noopener">paper ↗</a>` : ""}<br><span class="note">${esc(src)}${ds && ds !== acc ? ", " + esc(ds) : ""} · ${amb ? "≈ " : ""}matched on ${esc(how.replace(/^ambiguous: /, ""))}</span></div>`;
+}
+async function fillSeq(id) {
+  const box = document.getElementById("seqsec"); if (!box || S.current !== id) return;
+  try { await loadSeq(); } catch (e) { box.innerHTML = `<h3>Sequencing data</h3><p class="empty">Sequencing records could not be loaded.</p>`; return; }
+  if (S.current !== id || !document.getElementById("seqsec")) return;
+  const n = S.N.get(id), recs = seqOf(id), c = seqCounts(id);
+  let h = `<h3>Sequencing data</h3><div class="seqsum">` + Object.entries(SEQCAT).map(([k, t]) =>
+    `<span class="seqtag${c[k] ? " has" : ""}">${esc(t.replace(/ \(.*\)/, ""))} <b>${c[k] || "–"}</b></span>`).join("") +
+    (n.genotyped ? `<span class="seqtag has">SoySNP50K <b>✓</b></span>` : "") + `</div>`;
+  if (!recs.length) h += `<p class="note">No public sequencing records matched this line by name, synonym or PI number.</p>`;
+  for (const k of Object.keys(SEQCAT)) {
+    const rs = recs.filter(r => r[0] === k); if (!rs.length) continue;
+    const cap = 40;
+    h += `<details${k === "assembly" || k === "long_read" || (k === "short_read" && rs.length <= 6) ? " open" : ""}><summary>${esc(SEQCAT[k])}: ${rs.length} record${rs.length > 1 ? "s" : ""}</summary><div class="seqlist">${rs.slice(0, cap).map(seqRecHTML).join("")}</div>${rs.length > cap ? `<p class="note">${rs.length - cap} more in the download.</p>` : ""}</details>`;
+  }
+  if (recs.some(r => r[7].startsWith("ambiguous"))) h += `<p class="note"><b style="color:var(--warn)">≈</b> Matched on a name that several accessions share; the record may belong to another seed lot.</p>`;
+  // pedigree-wide summary
+  const anc = realAnc(id), lines = [id, ...anc];
+  const has = k => lines.filter(x => seqOf(x).some(r => r[0] === k)).length;
+  if (anc.length) h += `<p class="note" style="color:var(--ink-2)">Across this line and its ${anc.length} recorded ancestor${anc.length > 1 ? "s" : ""}: <b>${has("assembly")}</b> with a genome assembly, <b>${has("long_read")}</b> with long reads, <b>${has("short_read")}</b> with whole-genome short reads, <b>${lines.filter(x => S.N.get(x).genotyped).length}</b> with SoySNP50K genotypes.</p>`;
+  h += `<div class="exports"><button type="button" data-sq="self">This line (.tsv)</button>${anc.length ? `<button type="button" data-sq="ped">Line and all ancestors (.tsv)</button>` : ""}</div>`;
+  h += `<p class="note">Matched by name, synonym and PI number to INSDC records (NCBI SRA, BioSample and Assembly, via the ENA portal) and the SoyBase/LIS Data Store genomes and resequencing panels (${esc((S.seq.meta.sources[1] || "").replace("Downloaded: ", "downloaded "))}). China's GSA/GWH archives are not searched, so some Chinese assemblies and resequencing sets may be missing; records that only name a cross or a progeny population are not attached to its parents.</p>`;
+  box.innerHTML = h;
+  box.querySelectorAll("[data-sq]").forEach(b => b.onclick = () => {
+    const stem = stemOf(id);
+    if (b.dataset.sq === "self") return seqExport([[id, "self"]], `${stem}_sequencing.tsv`);
+    const d = ancDist(id);
+    return seqExport([[id, "self"], ...anc.map(a => [a, `ancestor, ${d.get(a)} step${d.get(a) > 1 ? "s" : ""} back`])], `${stem}_pedigree_sequencing.tsv`);
+  });
+}
+async function seqExport(pairs, filename) {
+  await loadSeq();
+  const tsv = v => String(v ?? "").replace(/[\t\r\n]+/g, " ");
+  const out = [["line_id", "line_name", "grin_accession", "relation", "category", "source", "dataset", "detail", "record_accession", "url", "citation", "matched_on"].join("\t")];
+  let n = 0;
+  for (const [id, rel] of pairs) {
+    const nd = S.N.get(id); if (nd.kind === "cross") continue;
+    const rs = seqOf(id);
+    if (!rs.length) out.push([id, label(nd), nd.accid || "", rel, "none", "", "", nd.genotyped ? "SoySNP50K genotypes only (this site)" : "no public records matched", "", "", "", ""].map(tsv).join("\t"));
+    for (const r of rs) { out.push([id, label(nd), nd.accid || "", rel, ...r].map(tsv).join("\t")); n++; }
+  }
+  if (!n) toast("No sequencing records for these lines; the file lists them anyway.");
+  return save(filename, new Blob([out.join("\n")], { type: "text/tab-separated-values" }));
+}
+
+// ---------------------------------------------------------------- comparing several lines
+function addCompare(id) {
+  if (!S.foci.length) S.foci = [S.focus];
+  if (S.foci.includes(id)) { toast(`${label(S.N.get(id))} is already in the comparison.`); return; }
+  if (S.foci.length >= 12) { toast("Compare at most 12 lines at once."); return; }
+  S.foci.push(id); draw(); select(S.current || id);
+}
+function removeCompare(id) {
+  S.foci = S.foci.filter(x => x !== id);
+  if (S.foci.length <= 1) { S.focus = S.foci[0] || S.focus; S.foci = []; }
+  else if (S.focus === id) S.focus = S.foci[0];
+  draw(); select(S.current === id ? S.focus : S.current);
+}
+function renderCmpBar() {
+  const on = S.foci.length > 1; $("#cmpbar").hidden = !on; if (!on) return;
+  $("#cmpchips").innerHTML = S.foci.map(f => `<span class="chip">${esc(label(S.N.get(f)))}<button type="button" data-rm="${esc(f)}" aria-label="Remove ${esc(label(S.N.get(f)))} from comparison">×</button></span>`).join("");
+  $("#cmpchips").querySelectorAll("[data-rm]").forEach(b => b.onclick = () => removeCompare(b.dataset.rm));
+}
+// expected share of ancestor x's genome in line y, through every recorded path
+function contribFactory() {
+  const memo = new Map();
+  const c = (y, x) => {
+    if (y === x) return 1;
+    const k = y + "\u0001" + x; if (memo.has(k)) return memo.get(k);
+    let v = 0; if (ancDist(y).has(x)) for (const e of S.N.get(y).parents) v += e.w * c(e.p, x);
+    memo.set(k, v); return v;
+  };
+  return c;
+}
+function cmpData() {
+  const F = S.foci, f = coanFactory(), contrib = contribFactory();
+  const pairs = [];
+  for (let i = 0; i < F.length; i++) for (let j = i + 1; j < F.length; j++) {
+    const a = F[i], b = F[j], da = ancDist(a), db = ancDist(b);
+    // a compared line can itself be an ancestor of another
+    const common = new Set([...da.keys()].filter(x => db.has(x) && S.N.get(x).kind !== "cross"));
+    if (db.has(a)) common.add(a); if (da.has(b)) common.add(b);
+    const dist = (m, x, self) => x === self ? 0 : m.get(x);
+    const mrca = [...common].filter(x => ![...common].some(y => y !== x && (y === a || y === b ? (y === a ? da : db) : ancDist(y)).has(x)))
+      .sort((x, y) => (dist(da, x, a) + dist(db, x, b)) - (dist(da, y, a) + dist(db, y, b)));
+    pairs.push({ a, b, cop: f(a, b), common: common.size, mrca: mrca.map(x => ({ id: x, da: dist(da, x, a), db: dist(db, x, b) })), ibs: null, nibs: 0 });
+  }
+  const cnt = new Map();
+  for (const x of F) for (const y of [x, ...realAnc(x)]) cnt.set(y, (cnt.get(y) || 0) + 1);
+  const shared = [...cnt].filter(([x, k]) => k > 1).map(([x, k]) => ({ id: x, k, w: F.map(y => contrib(y, x)) }))
+    .sort((p, q) => q.k - p.k || q.w.reduce((s, v) => s + v, 0) - p.w.reduce((s, v) => s + v, 0));
+  return { F, pairs, shared };
+}
+async function renderCompare() {
+  const D = cmpData(); S.cmp = D; const F = D.F, L = id => esc(label(S.N.get(id)));
+  const shown = S.sharedSet ? S.sharedSet.size : 0;
+  $("#cmpsrc").textContent = `${F.length} lines. ${D.shared.length} ancestor${D.shared.length === 1 ? "" : "s"} appear in more than one complete recorded pedigree; ${shown} of them fall within the generations drawn and are shaded in the graph.`;
+  const pct = v => v == null ? "–" : (v * 100).toFixed(v < 0.01 && v > 0 ? 2 : 1) + "%";
+  let h = `<div class="tablewrap"><table><thead><tr><th>Line</th><th>Line</th><th class="num">Coefficient of parentage</th><th class="num">SNP identity</th><th>Nearest shared ancestors (steps back from each)</th></tr></thead><tbody>` +
+    D.pairs.map((p, i) => `<tr><td>${L(p.a)}</td><td>${L(p.b)}</td><td class="num">${p.cop.toFixed(3)}</td><td class="num" id="ibs${i}">${S.N.get(p.a).genotyped && S.N.get(p.b).genotyped ? "…" : "–"}</td><td style="white-space:normal">${p.mrca.length ? p.mrca.slice(0, 5).map(m => `<a href="#" data-cv="${esc(m.id)}">${L(m.id)}</a> <span class="note">(${m.da} / ${m.db})</span>`).join(", ") + (p.mrca.length > 5 ? ` <span class="note">and ${p.mrca.length - 5} more</span>` : "") : `<span class="note">none recorded</span>`}</td></tr>`).join("") +
+    `</tbody></table></div><p class="note">Coefficient of parentage comes from the complete recorded pedigrees (every generation, not only those drawn), treating lines as inbred and founders as unrelated: 0.5 for sibs from the same two parents or for a parent and its progeny, 0 when no common ancestor is recorded. SNP identity is the share of 8,216 thinned SoySNP50K markers with the same genotype; unrelated cultivated lines already share most markers, so use the workbench's marker matrix G for a frequency-corrected measure.</p>`;
+  if (D.shared.length) {
+    const top = D.shared.slice(0, 40);
+    h += `<h3 style="font-size:.95rem;margin:0">Shared ancestors</h3><div class="tablewrap"><table><thead><tr><th>Ancestor</th><th>Accession</th><th class="num">In pedigrees</th>${F.map(x => `<th class="num">${L(x)}</th>`).join("")}<th>Sequencing</th></tr></thead><tbody>` +
+      top.map(r => { const n = S.N.get(r.id), c = seqCounts(r.id), sq = ["assembly", "long_read", "short_read"].filter(k => c[k]).map(k => SEQCAT[k].replace(/ \(.*\)/, "").toLowerCase()).join(", ");
+        return `<tr><td><a href="#" data-cv="${esc(r.id)}">${L(r.id)}</a></td><td class="mono">${esc(n.genotyped ? n.accid : "not genotyped")}</td><td class="num">${r.k} of ${F.length}</td>${r.w.map(v => `<td class="num">${v ? pct(v) : "–"}</td>`).join("")}<td>${esc(sq || (n.genotyped ? "SoySNP50K only" : "–"))}</td></tr>`; }).join("") +
+      `</tbody></table></div><p class="note">Percentages are each ancestor's expected share of a compared line's genome along every recorded path (a compared line that is itself an ancestor of another is listed too). Sorted by how many pedigrees share the ancestor, then by total expected contribution.${D.shared.length > 40 ? ` ${D.shared.length - 40} more are in the download.` : ""}</p>`;
+  } else h += `<p class="empty">No common ancestor is recorded for these lines.</p>`;
+  $("#cmpout").innerHTML = h;
+  $("#cmpout").querySelectorAll("[data-cv]").forEach(a => a.onclick = ev => { ev.preventDefault(); const g = a.dataset.cv; if (S.cy.$id(g).length) { select(g); S.cy.animate({ center: { eles: S.cy.$id(g) } }, { duration: 250 }); } else select(g); });
+  // SNP identity needs genotypes; fill it in when they arrive
+  try {
+    const sn = await snps(), thin = sn.thin;
+    for (let i = 0; i < D.pairs.length; i++) {
+      const p = D.pairs[i]; if (!(S.N.get(p.a).genotyped && S.N.get(p.b).genotyped)) continue;
+      const [ra, rb] = await Promise.all([genoRow(p.a), genoRow(p.b)]); let same = 0, tot = 0;
+      for (const j of thin) { const x = gAt(ra, j), y = gAt(rb, j); if (x === 3 || y === 3) continue; tot++; if (x === y) same++; }
+      p.ibs = tot ? same / tot : null; p.nibs = tot;
+      const cell = document.getElementById("ibs" + i); if (S.cmp === D && cell) cell.textContent = pct(p.ibs);
+    }
+  } catch (e) {}
+}
+$("#cmppairs").onclick = () => {
+  const D = S.cmp; if (!D) return;
+  const out = ["line_1,accession_1,line_2,accession_2,coefficient_of_parentage,snp_identity,snps_compared,n_common_ancestors,nearest_shared_ancestors"];
+  for (const p of D.pairs) out.push([label(S.N.get(p.a)), S.N.get(p.a).accid || "", label(S.N.get(p.b)), S.N.get(p.b).accid || "", p.cop.toFixed(4), p.ibs == null ? "" : p.ibs.toFixed(4), p.nibs, p.common, p.mrca.map(m => `${label(S.N.get(m.id))} (${m.da}/${m.db})`).join("; ")].map(csvCell).join(","));
+  save("comparison_pairs.csv", out.join("\n"));
+};
+$("#cmpanc").onclick = () => {
+  const D = S.cmp; if (!D) return;
+  const out = [["ancestor", "accession", "genotyped", "n_pedigrees", ...D.F.map(x => "contribution_to_" + label(S.N.get(x)))].map(csvCell).join(",")];
+  for (const r of D.shared) { const n = S.N.get(r.id); out.push([label(n), n.accid || "", n.genotyped, r.k, ...r.w.map(v => v.toFixed(4))].map(csvCell).join(",")); }
+  save("comparison_shared_ancestors.csv", out.join("\n"));
+};
+$("#cmpseq").onclick = () => {
+  const D = S.cmp; if (!D) return;
+  const rel = new Map();
+  for (const x of D.F) { rel.set(x, ["compared line"]); }
+  for (const x of D.F) for (const a of realAnc(x)) { if (!rel.has(a)) rel.set(a, []); rel.get(a).push("ancestor of " + label(S.N.get(x))); }
+  seqExport([...rel].map(([id, r]) => [id, r.join("; ")]), "comparison_pedigrees_sequencing.tsv");
+};
+
 // ---------------------------------------------------------------- relationships
 function coanFactory() {
   const memo = new Map();
@@ -1272,6 +1511,7 @@ function scatter(cv, P) {
 document.querySelectorAll("[data-exp]").forEach(b => b.onclick = () => exportSel(b.dataset.exp));
 async function exportSel(kind) {
   const ids = selection(), stem = fileStem();
+  if (kind === "seq") return seqExport(ids.map(i => [i, "selected"]), `${stem}_sequencing.tsv`);
   if (kind === "ped") {
     const lines = ["id,name,accession,genotyped,stability,heterozygosity_pct,trio_outcome,foreign_genome_pct,parent_id,parent_name,expected_contribution,backcross_doses,evidence,verdict,detail"];
     for (const id of ids) {
@@ -1311,8 +1551,9 @@ const restyle = () => { if (S.cy) { draw(); if (S.current) select(S.current); } 
 mq.addEventListener ? mq.addEventListener("change", restyle) : mq.addListener(restyle);
 new MutationObserver(restyle).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 window.addEventListener("hashchange", () => { const h = decodeURIComponent(location.hash.slice(1)), route = parseRoute(h);
-  if (route) { S.pending = route; S.focus = route.id; $("#q").value = label(S.N.get(route.id)); draw(); select(route.id); return; }
-  if (h && S.N.has(h) && h !== S.focus) { S.focus = h; $("#q").value = label(S.N.get(h)); draw(); select(h); } });
+  if (route) { S.pending = route; S.focus = route.id; S.foci = []; $("#q").value = label(S.N.get(route.id)); draw(); select(route.id); return; }
+  if (h.startsWith("compare=")) { const ids = h.slice(8).split(",").filter(i => S.N.has(i)); if (ids.length > 1 && ids.join() !== S.foci.join()) { S.foci = ids; S.focus = ids[0]; draw(); select(ids[0]); } return; }
+  if (h && S.N.has(h) && (h !== S.focus || S.foci.length)) { S.focus = h; S.foci = []; $("#q").value = label(S.N.get(h)); draw(); select(h); } });
 
 init().catch(e => { $("#status").textContent = "Could not load the pedigree data: " + e.message; });
 </script>

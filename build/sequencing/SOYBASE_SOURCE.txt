@@ -1,0 +1,2 @@
+source: https://data.soybase.org/Glycine/max (genomes/ and diversity/)
+fetched: 2026-12-02 22:42:40 UTC

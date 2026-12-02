@@ -23,7 +23,7 @@ HEAD = """<!doctype html>
 
 page = (SRC / "index.html").read_text(encoding="utf8")
 (DEST / "index.html").write_text(HEAD + page + "\n</body>\n</html>\n", encoding="utf8")
-for f in ["graph.json", "paint.json", "snps.json", "loci.json"]:
+for f in ["graph.json", "paint.json", "snps.json", "loci.json", "seq.json"]:
     shutil.copy2(SRC / f, DEST / f)
 (DEST / "geno").mkdir(exist_ok=True)
 for old in (DEST / "geno").glob("*"):
@@ -31,7 +31,11 @@ for old in (DEST / "geno").glob("*"):
 for f in sorted((SRC / "geno").glob("*.txt")):
     shutil.copy2(f, DEST / "geno" / f.name)
 (DEST / "build").mkdir(exist_ok=True)
-for f in ["04_build_trios.py", "pedigree.py", "grin_prose.py", "36_build_explorer_data.py", "37_build_loci.py", "38_export_site.py", "39_registrations.py", "40_grin_observations.py"]:
+for f in ["04_build_trios.py", "pedigree.py", "grin_prose.py", "36_build_explorer_data.py", "37_build_loci.py", "38_export_site.py", "39_registrations.py", "40_grin_observations.py", "46_sequencing.py"]:
     shutil.copy2(ROOT / "scripts" / f, DEST / "build" / f)
+# sequencing source tables (shared with the SoybeanPedigreeApp repository)
+(DEST / "build" / "sequencing").mkdir(exist_ok=True)
+for f in sorted((ROOT / "data" / "sequencing").glob("*")):
+    shutil.copy2(f, DEST / "build" / "sequencing" / f.name)
 (DEST / ".nojekyll").touch()
 print("exported to", DEST)
